@@ -8,7 +8,9 @@ import org.skysongdev.skysongCrafting.data.output.steps.*;
 
 import java.io.File;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.function.Consumer;
 import java.util.regex.Pattern;
@@ -104,7 +106,25 @@ public final class CompositeOutputParser {
                 String traitId = optionalString(raw, "trait_id");
                 if (traitId == null) traitId = optionalString(raw, "property_id");
                 if (traitId == null) throw new ParseException("missing 'trait_id'");
-                return new TraitStep(op, traitId, readTiming(raw));
+                StepTiming timing = readTiming(raw);
+                Map<String, List<String>> valueTags = readValueTags(raw);
+                if (!valueTags.isEmpty() && !TraitStep.allowsValueTags(op, timing)) {
+                    throw new ParseException("'value_tags' only goes with 'set', now or for a 'duration'");
+                }
+                return new TraitStep(op, traitId, timing, valueTags);
+            }
+            case "lore": {
+                LoreStep.Operation op = requireEnum(raw, "operation", LoreStep.Operation.class);
+                List<String> lines = stringList(raw, "lines");
+                if (op == LoreStep.Operation.SET) {
+                    if (lines.isEmpty()) throw new ParseException("'set' needs a 'lines' list");
+                    if (lines.size() > LoreStep.MAX_LINES) {
+                        throw new ParseException("'lines' has " + lines.size() + " lines; SkysongItems allows at most " + LoreStep.MAX_LINES);
+                    }
+                }
+                LoreStep.Position position = raw.get("position") == null
+                        ? LoreStep.Position.AFTER_TRAITS : requireEnum(raw, "position", LoreStep.Position.class);
+                return new LoreStep(op, lines, position, readBoolean(raw, "joined"));
             }
             case "charges":
             case "hp": {
@@ -166,7 +186,7 @@ public final class CompositeOutputParser {
                 return new SaveStep(amount);
             }
             default:
-                throw new ParseException("unknown step type '" + type + "' (expected fetch, tag, trait, charges, hp, transform, timers, cmd, blend or save)");
+                throw new ParseException("unknown step type '" + type + "' (expected fetch, tag, trait, lore, charges, hp, transform, timers, cmd, blend or save)");
         }
     }
 
@@ -189,7 +209,40 @@ public final class CompositeOutputParser {
         return timing;
     }
 
+    /**
+     * Reads a trait step's optional {@code value_tags}: a map of tag id to one value or a list of
+     * values, in file order.
+     */
+    private static Map<String, List<String>> readValueTags(Map<?, ?> raw) throws ParseException {
+        Object value = raw.get("value_tags");
+        Map<String, List<String>> valueTags = new LinkedHashMap<>();
+        if (value == null) return valueTags;
+        if (!(value instanceof Map<?, ?> map)) {
+            throw new ParseException("'value_tags' must be a map of tag id to value, such as 'maker: \"pivot;uuid\"'");
+        }
+        for (Map.Entry<?, ?> entry : map.entrySet()) {
+            String tagId = entry.getKey() == null ? "" : String.valueOf(entry.getKey()).trim();
+            List<String> values = toStringList(entry.getValue());
+            if (tagId.isEmpty() || values.isEmpty()) {
+                throw new ParseException("'value_tags' entry '" + tagId + "' needs a tag id and a value");
+            }
+            valueTags.put(tagId, values);
+        }
+        return valueTags;
+    }
+
     // ---- field helpers ----
+
+    /** An optional {@code true} / {@code false}; false when missing. */
+    private static boolean readBoolean(Map<?, ?> raw, String key) throws ParseException {
+        String value = optionalString(raw, key);
+        if (value == null) return false;
+        return switch (value.toLowerCase(Locale.ROOT)) {
+            case "true" -> true;
+            case "false" -> false;
+            default -> throw new ParseException("'" + key + "' must be true or false, got '" + value + "'");
+        };
+    }
 
     private static String requireString(Map<?, ?> raw, String key) throws ParseException {
         String value = optionalString(raw, key);
@@ -220,7 +273,10 @@ public final class CompositeOutputParser {
 
     /** Accepts a YAML list or a single scalar, so {@code values: "1"} and {@code values: ["1"]} both work. */
     private static List<String> stringList(Map<?, ?> raw, String key) {
-        Object value = raw.get(key);
+        return toStringList(raw.get(key));
+    }
+
+    private static List<String> toStringList(Object value) {
         List<String> result = new ArrayList<>();
         if (value == null) return result;
         if (value instanceof List<?> list) {

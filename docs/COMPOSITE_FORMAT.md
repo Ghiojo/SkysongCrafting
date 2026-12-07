@@ -64,12 +64,61 @@ steps:                             # executed in this order
 | `operation` | `set`, `remove` |
 | `trait_id` | a trait registered in SkysongItems (`/si trait add` lists them) |
 | `duration` / `after` / `every` | optional, see [Timed changes](#timed-changes) |
+| `value_tags` | optional, `set` only (now or with `duration`): a value for each of the trait's value tags, see below |
 
 Setting a trait the item already has, or removing one it lacks, does nothing.
+
+Every kind of SkysongItems trait works here, including the newer ones: printable traits, rename
+traits and **trait lists** (`type: traitlist`, which list the item's other traits of some
+categories in its lore). Adding a trait list only adds the list; the traits it shows are the ones
+the item has, so add those with their own `trait` steps.
+
+**Value tags.** A trait can name tags whose values belong to it (`valuetags` in SkysongItems'
+`config.yml`): a printable trait prints them as `$1`, `$2`…, and a trait list shows them next to
+the trait's name as `$ref1`, `$ref2`… A craft writes no value for them on its own, so give them
+with `value_tags`, tag id to value (or a list of values, read like a `tag` step's `values`):
+
+```yaml
+  - type: trait
+    operation: set
+    trait_id: masterwork
+    value_tags:
+      maker_name: "marked:0;tag:maker_name"   # copied from the first marked ingredient
+      quality: ["1", "marked:1;tag:quality"]  # number tags sum the list
+```
+
+Each entry is set right after the trait, for good, exactly like a `tag` step with
+`operation: set` (the tag must be registered in SkysongItems). It isn't checked against the
+trait's own `valuetags` list, since SkysongItems doesn't share that list with other plugins:
+write the same tag ids. `value_tags` is refused at load with `remove`, `after` or `every`.
 
 SkysongItems used to call traits "properties". The old spelling, `type: property` with
 `property_id`, still loads as a `trait` step so existing files keep working, but it is legacy:
 use `trait` / `trait_id` in new files.
+
+### `lore` — add SkysongCrafting's own lore lines
+| Key | Values |
+|---|---|
+| `operation` | `set` (replaces SkysongCrafting's lines on the item), `remove` (takes them off) |
+| `lines` | `set` only: 1 to 10 lines of MiniMessage. `{reference;data}` inside a line is replaced by that placeholder's value, as plain text |
+| `position` | optional: `after_traits` (default), `above_physical`, `below_physical`, `above_functional`, `below_functional`, `above_skill`, `below_skill` |
+| `joined` | optional, default `false`: `true` draws the lines right against their section, with no blank line, so they read as part of it |
+
+SkysongItems redraws an item's lore from what it stores, so lines written straight into the lore
+would be lost. These lines are stored on the item and drawn again by every redraw:
+
+```yaml
+  - type: lore
+    operation: set
+    lines:
+      - "<gray>Forged by {marked:0;tag:maker_name}"
+    position: below_physical
+    joined: true
+```
+
+SkysongItems rules: an item holds **one** set of lines per plugin, so a later craft's `set`
+replaces the earlier lines (repeat them if they should stay); the lines are lost when the item
+transforms; `/si saveitem` doesn't save them. Staff can see and clear them with `/si extralore`.
 
 ### `charges` / `hp` — edit the pivot's charges or HP
 | Key | Values |
@@ -227,9 +276,10 @@ Examples: `marked:1;tag:dye_color`, `pivot;cmd:colors` (the next free colour slo
 ## Limits
 
 - The saved item is rebuilt by SkysongItems from the data it stores. Only SkysongItems data
-  survives (name, lore, model, traits, registered tags, custom model data).
+  survives (name, lore, model, traits, registered tags, custom model data, plugins' lore lines).
 - Steps edit the pivot through SkysongItems' detached API: no lore redraw and no change events
-  while the template runs; `trait` does not set a printable trait's value tags.
+  while the template runs (`save` draws the lore once). `trait` only sets a trait's value tags
+  given in `value_tags`.
 - `save` rebuilds the item from its SkysongItems template, which keeps each timer's **full**
   time rather than the time it had left. So crafting on an item that already carries a timer
   (for example a trait it got for 24h, 20h ago) starts that timer again from the craft. This is

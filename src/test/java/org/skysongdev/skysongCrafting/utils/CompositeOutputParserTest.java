@@ -434,4 +434,132 @@ class CompositeOutputParserTest {
                 """));
         assertTrue(onlyWarning().contains("'amount'"), warnings.toString());
     }
+
+    @Test
+    void traitStepReadsValueTagsInFileOrder() {
+        CompositeOutput output = parseStep("""
+                - type: trait
+                  operation: set
+                  trait_id: masterwork
+                  duration: 7d
+                  value_tags:
+                    maker_name: "marked:0;tag:maker_name"
+                    quality: ["1", "marked:0;tag:quality"]
+                """);
+        assertNotNull(output, warnings.toString());
+        TraitStep step = (TraitStep) output.getSteps().get(1);
+        assertEquals(List.of("marked:0;tag:maker_name"), step.getValueTags().get("maker_name"));
+        assertEquals(List.of("1", "marked:0;tag:quality"), step.getValueTags().get("quality"));
+    }
+
+    @Test
+    void traitStepWithoutValueTagsHasNone() {
+        CompositeOutput output = parseStep("""
+                - type: trait
+                  operation: set
+                  trait_id: honed
+                """);
+        assertNotNull(output, warnings.toString());
+        assertTrue(((TraitStep) output.getSteps().get(1)).getValueTags().isEmpty());
+    }
+
+    @Test
+    void valueTagsAreRefusedWhenTheTraitIsNotAddedNow() {
+        for (String extra : List.of("operation: remove", "operation: set\n  after: 1d", "operation: set\n  every: 1d")) {
+            warnings.clear();
+            assertNull(parseStep("- type: trait\n  trait_id: masterwork\n  " + extra
+                    + "\n  value_tags:\n    quality: 2\n"), extra);
+            assertTrue(onlyWarning().contains("'value_tags'"), warnings.toString());
+        }
+    }
+
+    @Test
+    void valueTagsMustBeAMap() {
+        assertNull(parseStep("""
+                - type: trait
+                  operation: set
+                  trait_id: masterwork
+                  value_tags: ["quality"]
+                """));
+        assertTrue(onlyWarning().contains("'value_tags' must be a map"), warnings.toString());
+    }
+
+    @Test
+    void loreStepReadsLinesPositionAndJoined() {
+        CompositeOutput output = parseStep("""
+                - type: lore
+                  operation: set
+                  lines:
+                    - "<gray>Forged by {marked:0;tag:maker_name}"
+                    - "<gray>at the old forge"
+                  position: below_physical
+                  joined: true
+                """);
+        assertNotNull(output, warnings.toString());
+        LoreStep step = (LoreStep) output.getSteps().get(1);
+        assertEquals(LoreStep.Operation.SET, step.getOperation());
+        assertEquals(2, step.getLines().size());
+        assertEquals(LoreStep.Position.BELOW_PHYSICAL, step.getPosition());
+        assertTrue(step.isJoined());
+    }
+
+    @Test
+    void loreStepDefaultsToAfterTheTraitsAndNotJoined() {
+        CompositeOutput output = parseStep("""
+                - type: lore
+                  operation: set
+                  lines: "<gray>Made with care"
+                """);
+        assertNotNull(output, warnings.toString());
+        LoreStep step = (LoreStep) output.getSteps().get(1);
+        assertEquals(LoreStep.Position.AFTER_TRAITS, step.getPosition());
+        assertFalse(step.isJoined());
+    }
+
+    @Test
+    void loreRemoveNeedsNoLines() {
+        CompositeOutput output = parseStep("""
+                - type: lore
+                  operation: remove
+                """);
+        assertNotNull(output, warnings.toString());
+        assertEquals(LoreStep.Operation.REMOVE, ((LoreStep) output.getSteps().get(1)).getOperation());
+    }
+
+    @Test
+    void loreSetWithoutLinesIsRefused() {
+        assertNull(parseStep("""
+                - type: lore
+                  operation: set
+                """));
+        assertTrue(onlyWarning().contains("'lines'"), warnings.toString());
+    }
+
+    @Test
+    void loreWithMoreThanTenLinesIsRefused() {
+        assertNull(parseStep("- type: lore\n  operation: set\n  lines: [a, b, c, d, e, f, g, h, i, j, k]\n"));
+        assertTrue(onlyWarning().contains("at most 10"), warnings.toString());
+    }
+
+    @Test
+    void loreWithUnknownPositionListsTheOptions() {
+        assertNull(parseStep("""
+                - type: lore
+                  operation: set
+                  lines: ["x"]
+                  position: middle
+                """));
+        assertTrue(onlyWarning().contains("after_traits") && onlyWarning().contains("below_skill"), warnings.toString());
+    }
+
+    @Test
+    void loreJoinedMustBeTrueOrFalse() {
+        assertNull(parseStep("""
+                - type: lore
+                  operation: set
+                  lines: ["x"]
+                  joined: maybe
+                """));
+        assertTrue(onlyWarning().contains("'joined'"), warnings.toString());
+    }
 }

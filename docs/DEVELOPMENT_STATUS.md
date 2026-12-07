@@ -181,9 +181,26 @@ Branch: `claude/project-thread-tmxaj7`. Asked for so Inspectors can react to fin
 - Checks: api module compiled against Bukkit stubs; `CraftFinishedEventTest` and `RecipeIdTest` pass (5/5).
   Plugin code not compiled here (Paper API and JitPack unreachable from the assistant's environment).
 
+## Milestone 8 — SkysongItems 1.4.0: trait value tags and lore lines (2026-12-07; awaiting owner build and test)
+
+Branch: `feature/recipe-trait-values-and-lore`.
+
+- Built against SkysongItems 1.4.0 (API 1.20.0). Its API only added things since 1.2.0 (trait lists,
+  value tags on any trait, `OnTransform`, `ItemLore` extra lore lines), so nothing existing changed.
+- `trait` step: optional `value_tags` map (tag id -> value or list, read like a `tag` step's `values`),
+  set right after the trait through `TagStep`. Only with `set`, now or with `duration`; refused at load
+  otherwise. Needed because the detached API adds a trait without writing its value tags. Not checked
+  against the trait's `valuetags` (SkysongItems doesn't expose trait definitions).
+- Trait lists (`type: traitlist`) need nothing new: the `trait` step adds them like any trait.
+- New `lore` step: `set` / `remove` SkysongCrafting's own `ItemLore` lines (max 10, MiniMessage,
+  `{ref;data}` placeholders inserted escaped), `position` (`after_traits`, `above_/below_` +
+  `physical|functional|skill`), `joined`. Stored detached; `save`'s rebuild keeps and draws them.
+- Checks: composite engine + parser compiled against the SkysongItems 1.4.0 api sources, adventure
+  4.17 and Bukkit stubs; `CompositeOutputParserTest` 33/33.
+
 ## Later / optional
 - Shapeless conditional recipes already covered (conditions work on any recipe type).
-- Composite steps for name/lore editing, if wanted.
+- Composite steps for name editing, if wanted (lore lines: `lore` step, milestone 8).
 - MockBukkit for step-level unit tests, if wanted (new test dependency).
 
 ## Open questions for the owner
