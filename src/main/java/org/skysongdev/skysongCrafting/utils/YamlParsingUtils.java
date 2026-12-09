@@ -19,15 +19,11 @@ import org.skysongdev.skysongstats.api.Skills;
 import java.io.File;
 import java.nio.file.Path;
 import java.util.*;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 import static org.skysongdev.skysongCrafting.utils.Constants.*;
 import static org.skysongdev.skysongCrafting.utils.Utils.Instance;
 
 public class YamlParsingUtils {
-    private static final Pattern AMOUNT_SUFFIX = Pattern.compile("([\\*])([0-9]+)");
-
     public static OutputInstance parseOutputInstance(File file, OutputType type){
         YamlConfiguration yaml = YamlConfiguration.loadConfiguration(file);
         ArrayList<String> outputItems = new ArrayList<>(yaml.getStringList("output_items"));
@@ -35,31 +31,19 @@ public class YamlParsingUtils {
 
         // output_items are SkysongItems saved items (the ids /si loaditem takes), optionally with *N.
         Set<String> savedItems = SkysongApis.items().templates().ids();
-        ArrayList<TemplateItem> itemStacks = new ArrayList<>();
-        for(String entry : outputItems){
-            if(entry == null || entry.isEmpty()) continue;
-            String itemID = entry;
-            int number = 1;
-            Matcher matcher = AMOUNT_SUFFIX.matcher(itemID);
-            if(matcher.find()){
-                number = Integer.parseInt(matcher.group(2));
-                itemID = itemID.replace(matcher.group(0), "");
-            }
-            itemID = itemID.trim();
-            if(!savedItems.contains(itemID)){
-                SkysongCrafting.Instance().getLogger().warning("Output " + file.getName() + ": SkysongItems has no saved item named '" + itemID
-                        + "' (save it with /si saveitem). Item skipped.");
-                continue;
-            }
-            itemStacks.add(new TemplateItem(itemID, number));
-        }
+        ArrayList<TemplateItem> itemStacks = new ArrayList<>(OutputEntryParser.entries(outputItems, savedItems, file.getName(),
+                SkysongCrafting.Instance().getLogger()::warning));
 
         switch (type){
             case BASIC -> {
                 return new BasicOutput(itemStacks, outputStrings);
             }
             case RANDOM -> {
-                ArrayList<Float> chances = new ArrayList<>(yaml.getFloatList("chances"));
+                // chances runs parallel to output_items as written; a skipped item must not shift the rest.
+                List<Float> aligned = OutputEntryParser.alignedChances(yaml.getFloatList("chances"), outputItems.size(), itemStacks,
+                        file.getName(), SkysongCrafting.Instance().getLogger()::warning);
+                if(aligned == null) return null;
+                ArrayList<Float> chances = new ArrayList<>(aligned);
                 int lowerBoundOfRolls = yaml.getInt("rolls_lower_bound", 1);
                 int upperBoundOfRolls = yaml.getInt("rolls_upper_bound", 1);
                 return new RandomOutput(itemStacks, outputStrings, chances, lowerBoundOfRolls, upperBoundOfRolls);
