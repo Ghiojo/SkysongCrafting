@@ -1,0 +1,42 @@
+package org.skysongdev.skysongCrafting.api;
+
+import org.junit.jupiter.api.Test;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Set;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+/** RecipeInfo keeps the 1.1.0 constructor and holds sorted, unmodifiable copies. */
+class RecipeInfoTest {
+    @Test
+    void threeArgumentConstructorStillWorks() {
+        RecipeInfo info = new RecipeInfo("shaped/iron_sword", "<gold>Iron Sword", "anvil");
+        assertTrue(info.ownTags().isEmpty());
+        assertTrue(info.tags().isEmpty());
+        assertTrue(info.skillRequirements().isEmpty());
+    }
+
+    @Test
+    void tagsAreSortedUnmodifiableAndContainOwnTags() {
+        List<SkillRequirementInfo> skills = new ArrayList<>(List.of(new SkillRequirementInfo("metalworking", "novice")));
+        RecipeInfo info = new RecipeInfo("shaped/nails", "Nails", "anvil", Set.of("rope", "nails"), Set.of("bulk_goods"), skills);
+        skills.clear();
+
+        assertEquals(List.of("nails", "rope"), List.copyOf(info.ownTags()));
+        assertEquals(List.of("bulk_goods", "nails", "rope"), List.copyOf(info.tags()));
+        assertTrue(info.hasTag("bulk_goods"));
+        assertFalse(info.hasTag("linen"));
+        assertEquals(1, info.skillRequirements().size());
+        assertThrows(UnsupportedOperationException.class, () -> info.tags().add("x"));
+        assertThrows(UnsupportedOperationException.class, () -> info.ownTags().clear());
+        assertThrows(UnsupportedOperationException.class, () -> info.skillRequirements().clear());
+    }
+
+    @Test
+    void refusesNulls() {
+        assertThrows(NullPointerException.class, () -> new RecipeInfo("a", "b", "c", null, Set.of(), List.of()));
+        assertThrows(NullPointerException.class, () -> new SkillRequirementInfo(null, "novice"));
+    }
+}

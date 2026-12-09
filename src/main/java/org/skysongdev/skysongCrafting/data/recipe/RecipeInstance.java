@@ -35,6 +35,8 @@ public abstract class RecipeInstance {
     protected String name;
     /** The recipe file's path under recipes/, without extension; see {@link #toInfo()}. */
     protected String id = "";
+    /** What the public API says about this recipe (tags, skill ids); set by the loader. */
+    protected RecipeInfo info;
 
     public String getCraftingSound() {
         return craftingSound;
@@ -68,9 +70,14 @@ public abstract class RecipeInstance {
         return id;
     }
 
+    /** Sets what the public API reports for this recipe; every ingredient combination of one file shares it. */
+    public void setInfo(RecipeInfo info) {
+        this.info = info;
+    }
+
     /** @return this recipe for the public API */
     public RecipeInfo toInfo() {
-        return new RecipeInfo(id, name, craftingTableType);
+        return info != null ? info : new RecipeInfo(id, name, craftingTableType);
     }
 
     public ItemStack getDisplayItem() {
