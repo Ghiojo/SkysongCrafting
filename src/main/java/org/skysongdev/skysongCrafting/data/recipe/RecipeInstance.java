@@ -37,6 +37,8 @@ public abstract class RecipeInstance {
     protected String id = "";
     /** What the public API says about this recipe (tags, skill ids); set by the loader. */
     protected RecipeInfo info;
+    /** {@code yield: locked}: yield modifiers can't change this recipe's amounts. */
+    protected boolean yieldLocked;
 
     public String getCraftingSound() {
         return craftingSound;
@@ -68,6 +70,15 @@ public abstract class RecipeInstance {
 
     public String getId() {
         return id;
+    }
+
+    public void setYieldLocked(boolean yieldLocked) {
+        this.yieldLocked = yieldLocked;
+    }
+
+    /** @return true when yield modifiers can't change this recipe's amounts ({@code yield: locked}) */
+    public boolean isYieldLocked() {
+        return yieldLocked;
     }
 
     /** Sets what the public API reports for this recipe; every ingredient combination of one file shares it. */

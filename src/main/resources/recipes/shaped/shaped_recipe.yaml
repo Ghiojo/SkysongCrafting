@@ -18,6 +18,10 @@ name: "Shaped Recipe"
 # Lowercase a-z 0-9 _ - . with an optional namespace: prefix. Groups and tags by recipe id are in recipe_tags.yml.
 recipe_tags: [nails]
 
+# Optional: whether other plugins may change how much this recipe makes (CraftYieldEvent).
+# open (default for basic and random outputs) or locked (default for random_id and composite outputs).
+yield: open
+
 # Output of the recipe, must be formatted like "type:filename". Type must be the folder name.
 # Filename does not include the .yaml extension.
 output: "basic:basic_output"

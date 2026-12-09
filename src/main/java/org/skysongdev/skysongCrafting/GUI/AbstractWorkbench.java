@@ -12,12 +12,18 @@ import org.bukkit.inventory.meta.ItemMeta;
 import org.jetbrains.annotations.NotNull;
 import org.skysongdev.skysongCrafting.SkysongCrafting;
 import org.skysongdev.skysongCrafting.api.CraftFinishedEvent;
+import org.skysongdev.skysongCrafting.api.CraftYieldEvent;
+import org.skysongdev.skysongCrafting.api.RecipeInfo;
+import org.skysongdev.skysongCrafting.api.YieldOutcome;
+import org.skysongdev.skysongCrafting.api.YieldResult;
 import org.skysongdev.skysongCrafting.data.MarkedItem;
 import org.skysongdev.skysongCrafting.data.item.ResultItem;
 import org.skysongdev.skysongCrafting.data.output.OutputException;
 import org.skysongdev.skysongCrafting.data.recipe.RecipeInstance;
 import org.skysongdev.skysongCrafting.data.recipe.SkillRequirement;
 import org.skysongdev.skysongCrafting.data.workstations.WorkstationReference;
+import org.skysongdev.skysongCrafting.data.yield.YieldCalculator;
+import org.skysongdev.skysongCrafting.data.yield.YieldSettings;
 import org.skysongdev.skysongCrafting.events.CraftingEvent;
 import org.skysongdev.skysongCrafting.utils.GUIUtils;
 import org.skysongdev.skysongCrafting.utils.SkysongApis;
@@ -27,6 +33,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
+import java.util.concurrent.ThreadLocalRandom;
 
 import static org.skysongdev.skysongCrafting.utils.Constants.PLUGIN_TAG;
 
@@ -141,10 +148,11 @@ public abstract class AbstractWorkbench implements InventoryHolder {
 
     /**
      * Crafting order, chosen so a failure can never cost or duplicate items:
-     * 1. copy the marked inputs; 2. run the output on the copies; 3. generate every result stack;
-     * 4. only then consume the materials; 5. place the results; 6. announce the finished craft
-     * ({@link CraftFinishedEvent}, the public API event).
-     * Steps 1-3 touch nothing in the grid, so if any of them fails the craft is refused and the grid is untouched.
+     * 1. copy the marked inputs; 2. run the output on the copies; 3. ask {@link CraftYieldEvent} how much to make
+     * (it may refuse the craft) and build every result stack; 4. let internal listeners finish the stacks
+     * ({@link CraftingEvent}: random ids); 5. only then consume the materials; 6. place the results, dropping at the
+     * player's feet whatever doesn't fit; 7. announce the finished craft ({@link CraftFinishedEvent}).
+     * Steps 1-4 touch nothing in the grid, so if any of them fails the craft is refused and the grid is untouched.
      */
     public void CraftItem(Player player){
         if(foundRecipes.isEmpty())
@@ -160,22 +168,47 @@ public abstract class AbstractWorkbench implements InventoryHolder {
 
         ArrayList<MarkedItem> markedItems = recipe.collectMarkedItems(inputSlotReferences, inventory);
 
-        ArrayList<ItemStack> results = new ArrayList<>();
+        List<ResultItem> produced;
         try {
-            for(ResultItem result : recipe.getResults().getOutput(markedItems)){
-                ItemStack stack = result.item();
-                stack.setAmount(result.amount());
-                results.add(stack);
-            }
+            produced = recipe.getResults().getOutput(markedItems);
         } catch (OutputException e) {
             player.sendMessage(SkysongCrafting.GetMM().deserialize(PLUGIN_TAG + "<red>Could not craft: <gray>" + e.getMessage()));
-            SkysongCrafting.Instance().getLogger().warning("Craft refused for " + player.getName() + " (recipe '" + recipe.getDisplayItem().getItemMeta().getItemName() + "'): " + e.getMessage());
+            SkysongCrafting.Instance().getLogger().warning("Craft refused for " + player.getName() + " (recipe '" + recipe.getId() + "'): " + e.getMessage());
             return;
         } catch (RuntimeException e) {
             player.sendMessage(SkysongCrafting.GetMM().deserialize(PLUGIN_TAG + "<red>Could not craft: <gray>an internal error occurred, please report it."));
             SkysongCrafting.Instance().getLogger().severe("Craft failed for " + player.getName() + " while generating results: " + e);
             e.printStackTrace();
             return;
+        }
+
+        // Other plugins may change the amounts (or refuse the craft) before anything is used.
+        RecipeInfo recipeInfo = recipe.toInfo();
+        CraftYieldEvent yieldEvent = new CraftYieldEvent(player, reference == null ? null : reference.toInfo(), recipeInfo,
+                false, recipe.isYieldLocked(), yieldResults(produced));
+        Bukkit.getPluginManager().callEvent(yieldEvent);
+        if(yieldEvent.isCancelled()){
+            Component reason = yieldEvent.getCancelMessage().orElse(Component.text("this craft was refused."));
+            player.sendMessage(SkysongCrafting.GetMM().deserialize(PLUGIN_TAG + "<red>Could not craft: <gray>").append(reason));
+            return;
+        }
+
+        YieldSettings settings = YieldSettings.current();
+        List<YieldOutcome> outcomes = new ArrayList<>();
+        ArrayList<ItemStack> results = new ArrayList<>();
+        for(int i = 0; i < produced.size(); i++){
+            ResultItem result = produced.get(i);
+            YieldResult yieldResult = yieldEvent.getResults().get(i);
+            YieldCalculator.Outcome outcome = YieldCalculator.compute(yieldResult, yieldEvent.getModifiers(), yieldEvent.isLocked(),
+                    settings, ThreadLocalRandom.current()::nextDouble);
+            outcomes.add(new YieldOutcome(result.item(), result.amount(), outcome.finalAmount(), result.outputTags(),
+                    result.entryIndex(), outcome.applied()));
+            // Never more than a stack per ItemStack: a large result becomes several stacks.
+            for(int amount : YieldCalculator.splitStacks(outcome.finalAmount(), result.item().getMaxStackSize())){
+                ItemStack stack = result.item().clone();
+                stack.setAmount(amount);
+                results.add(stack);
+            }
         }
 
         Bukkit.getPluginManager().callEvent(new CraftingEvent(recipe, results, inputSlotReferences, outputSlotReferences, player, inventory));
@@ -206,12 +239,12 @@ public abstract class AbstractWorkbench implements InventoryHolder {
                 }
             }
             if(!added){
-                player.getInventory().addItem(newItem);
+                giveOrDrop(player, newItem);
             }
         }
 
         if(reference != null){
-            Bukkit.getPluginManager().callEvent(new CraftFinishedEvent(player, reference.toInfo(), recipe.toInfo(), madeResults, ingredients));
+            Bukkit.getPluginManager().callEvent(new CraftFinishedEvent(player, reference.toInfo(), recipeInfo, madeResults, ingredients, outcomes));
         }
 
         String soundName = recipe.getCraftingSound();
@@ -232,18 +265,34 @@ public abstract class AbstractWorkbench implements InventoryHolder {
         CheckForRecipes(player);
     }
 
+    /** The results as {@link CraftYieldEvent} shows them, in the same order. */
+    private static List<YieldResult> yieldResults(List<ResultItem> produced){
+        List<YieldResult> results = new ArrayList<>();
+        for(ResultItem result : produced){
+            results.add(new YieldResult(result.item(), result.amount(), result.outputTags(), result.entryIndex()));
+        }
+        return results;
+    }
+
+    /** Puts the item in the player's inventory; whatever doesn't fit drops at their feet instead of being lost. */
+    protected static void giveOrDrop(Player player, ItemStack item){
+        for(ItemStack leftover : player.getInventory().addItem(item).values()){
+            player.getWorld().dropItem(player.getLocation(), leftover);
+        }
+    }
+
     public void ReturnItems(Player player){
         for(int slot : inputSlotReferences){
             ItemStack item = inventory.getItem(slot);
             if(item != null && item.getType() != org.bukkit.Material.AIR){
-                player.getInventory().addItem(item);
+                giveOrDrop(player, item);
             }
             inventory.clear(slot);
         }
         for(int slot : outputSlotReferences){
             ItemStack item = inventory.getItem(slot);
             if(item != null && item.getType() != org.bukkit.Material.AIR){
-                player.getInventory().addItem(item);
+                giveOrDrop(player, item);
             }
             inventory.clear(slot);
         }

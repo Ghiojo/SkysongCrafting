@@ -20,6 +20,10 @@ public abstract class OutputInstance {
         this.outputType = outputType;
     }
 
+    public OutputType getOutputType() {
+        return outputType;
+    }
+
     public ArrayList<TemplateItem> getOutputItems() {
         return outputItems;
     }
@@ -45,6 +49,6 @@ public abstract class OutputInstance {
         if (item.isEmpty()) {
             throw new OutputException("SkysongItems has no saved item named '" + templateItem.templateId() + "'");
         }
-        return new ResultItem(item.get(), templateItem.amount());
+        return new ResultItem(item.get(), templateItem.amount(), templateItem.entryIndex(), templateItem.outputTags());
     }
 }
