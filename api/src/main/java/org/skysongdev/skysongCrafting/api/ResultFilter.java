@@ -47,7 +47,16 @@ public sealed interface ResultFilter {
      * @param result a result of the craft
      * @return whether this filter selects it
      */
-    boolean matches(YieldResult result);
+    default boolean matches(YieldResult result) {
+        return matches(result.outputTags(), result.entryIndex());
+    }
+
+    /**
+     * @param outputTags a result's output tags, expanded
+     * @param entryIndex a result's entry index, or {@code -1} for a composite result
+     * @return whether this filter selects a result with these
+     */
+    boolean matches(Set<String> outputTags, int entryIndex);
 
     /** Every result. */
     enum All implements ResultFilter {
@@ -55,7 +64,7 @@ public sealed interface ResultFilter {
         INSTANCE;
 
         @Override
-        public boolean matches(YieldResult result) {
+        public boolean matches(Set<String> outputTags, int entryIndex) {
             return true;
         }
     }
@@ -72,8 +81,8 @@ public sealed interface ResultFilter {
         }
 
         @Override
-        public boolean matches(YieldResult result) {
-            for (String tag : tags) if (result.outputTags().contains(tag)) return true;
+        public boolean matches(Set<String> outputTags, int entryIndex) {
+            for (String tag : tags) if (outputTags.contains(tag)) return true;
             return false;
         }
     }
@@ -89,8 +98,8 @@ public sealed interface ResultFilter {
         }
 
         @Override
-        public boolean matches(YieldResult result) {
-            return result.entryIndex() == index;
+        public boolean matches(Set<String> outputTags, int entryIndex) {
+            return entryIndex == index;
         }
     }
 }

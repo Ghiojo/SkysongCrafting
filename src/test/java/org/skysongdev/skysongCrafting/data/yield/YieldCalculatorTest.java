@@ -1,11 +1,8 @@
 package org.skysongdev.skysongCrafting.data.yield;
 
-import org.bukkit.Material;
-import org.bukkit.inventory.ItemStack;
 import org.junit.jupiter.api.Test;
 import org.skysongdev.skysongCrafting.api.ResultFilter;
 import org.skysongdev.skysongCrafting.api.YieldModifier;
-import org.skysongdev.skysongCrafting.api.YieldResult;
 import org.skysongdev.skysongCrafting.api.YieldSource;
 
 import java.util.List;
@@ -21,8 +18,9 @@ class YieldCalculatorTest {
     private static final DoubleSupplier NEVER = () -> 0.999; // chance rounding goes down unless the fraction is ~1
     private static final DoubleSupplier ALWAYS = () -> 0.0;  // chance rounding goes up on any fraction
 
-    private static YieldResult result(int base, int entry, String... tags) {
-        return new YieldResult(new ItemStack(Material.STONE), base, Set.of(tags), entry);
+    /** Plain values: no ItemStack, which Paper can't create without a running server. */
+    private static YieldCalculator.Result result(int base, int entry, String... tags) {
+        return new YieldCalculator.Result(base, Set.of(tags), entry);
     }
 
     private static YieldModifier mod(YieldModifier.Kind kind, double value, ResultFilter filter) {
@@ -88,9 +86,9 @@ class YieldCalculatorTest {
 
     @Test
     void filtersPickTheResults() {
-        YieldResult nails = result(4, 0, "nails", "bulk_goods");
-        YieldResult flax = result(2, 1, "undesirable");
-        YieldResult composite = result(1, -1);
+        YieldCalculator.Result nails = result(4, 0, "nails", "bulk_goods");
+        YieldCalculator.Result flax = result(2, 1, "undesirable");
+        YieldCalculator.Result composite = result(1, -1);
         YieldModifier bulk = mod(YieldModifier.Kind.PERCENT, 50, ResultFilter.withOutputTag("bulk_goods"));
         YieldModifier second = mod(YieldModifier.Kind.FLAT, 1, ResultFilter.entry(1));
         List<YieldModifier> mods = List.of(bulk, second);
