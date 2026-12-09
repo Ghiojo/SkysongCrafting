@@ -1,10 +1,10 @@
 package org.skysongdev.skysongCrafting.data.yield;
 
 import org.skysongdev.skysongCrafting.api.YieldModifier;
-import org.skysongdev.skysongCrafting.api.YieldResult;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 import java.util.function.DoubleSupplier;
 
 /**
@@ -25,12 +25,23 @@ public final class YieldCalculator {
     public record Outcome(double exact, int finalAmount, List<YieldModifier> applied) {
     }
 
+    /**
+     * One result as the calculator needs it. Plain values, not the API's {@code YieldResult}, which holds an
+     * {@code ItemStack} that can't be made without a running server (so tests couldn't build one).
+     *
+     * @param baseAmount how many the recipe gives without modifiers
+     * @param outputTags the entry's output tags, expanded
+     * @param entryIndex the entry's index, or -1 for composite
+     */
+    public record Result(int baseAmount, Set<String> outputTags, int entryIndex) {
+    }
+
     /** @return the modifiers that apply to this result, in order; none when the yield is locked */
-    public static List<YieldModifier> applicable(YieldResult result, List<YieldModifier> modifiers, boolean locked) {
+    public static List<YieldModifier> applicable(Result result, List<YieldModifier> modifiers, boolean locked) {
         List<YieldModifier> applied = new ArrayList<>();
         if (locked) return applied;
         for (YieldModifier modifier : modifiers) {
-            if (modifier.filter().matches(result)) applied.add(modifier);
+            if (modifier.filter().matches(result.outputTags(), result.entryIndex())) applied.add(modifier);
         }
         return applied;
     }
@@ -66,7 +77,7 @@ public final class YieldCalculator {
      *
      * @param random numbers in [0, 1) for {@link YieldRounding#CHANCE}
      */
-    public static Outcome compute(YieldResult result, List<YieldModifier> modifiers, boolean locked,
+    public static Outcome compute(Result result, List<YieldModifier> modifiers, boolean locked,
                                   YieldSettings settings, DoubleSupplier random) {
         List<YieldModifier> applied = applicable(result, modifiers, locked);
         int base = result.baseAmount();

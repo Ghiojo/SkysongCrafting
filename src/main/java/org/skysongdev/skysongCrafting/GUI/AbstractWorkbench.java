@@ -197,7 +197,7 @@ public abstract class AbstractWorkbench implements InventoryHolder {
         java.util.Map<String, List<String>> bySource = new java.util.LinkedHashMap<>();
         YieldSettings settings = YieldSettings.current();
         for(YieldResult result : yieldEvent.getResults()){
-            List<YieldModifier> applied = YieldCalculator.applicable(result, yieldEvent.getModifiers(), yieldEvent.isLocked());
+            List<YieldModifier> applied = YieldCalculator.applicable(calculatorResult(result), yieldEvent.getModifiers(), yieldEvent.isLocked());
             if(applied.isEmpty()) continue;
             String amount = PreviewText.amount(result.baseAmount(), YieldCalculator.exact(result.baseAmount(), applied), settings);
             lines.add(mm.deserialize("<gray>").append(result.item().effectiveName())
@@ -323,7 +323,7 @@ public abstract class AbstractWorkbench implements InventoryHolder {
         for(int i = 0; i < produced.size(); i++){
             ResultItem result = produced.get(i);
             YieldResult yieldResult = yieldEvent.getResults().get(i);
-            YieldCalculator.Outcome outcome = YieldCalculator.compute(yieldResult, yieldEvent.getModifiers(), yieldEvent.isLocked(),
+            YieldCalculator.Outcome outcome = YieldCalculator.compute(calculatorResult(yieldResult), yieldEvent.getModifiers(), yieldEvent.isLocked(),
                     settings, ThreadLocalRandom.current()::nextDouble);
             outcomes.add(new YieldOutcome(result.item(), result.amount(), outcome.finalAmount(), result.outputTags(),
                     result.entryIndex(), outcome.applied()));
@@ -403,6 +403,10 @@ public abstract class AbstractWorkbench implements InventoryHolder {
                     + " using the base chances instead. (Logged once per recipe.)");
         }
         return plan;
+    }
+
+    private static YieldCalculator.Result calculatorResult(YieldResult result){
+        return new YieldCalculator.Result(result.baseAmount(), result.outputTags(), result.entryIndex());
     }
 
     /** The results as {@link CraftYieldEvent} shows them, in the same order. */
