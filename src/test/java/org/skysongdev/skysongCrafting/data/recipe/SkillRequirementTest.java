@@ -133,4 +133,13 @@ class SkillRequirementTest {
         SkillRequirement.Check noData = requirement.check(skills, Optional.of(new CharacterId(UUID.randomUUID(), "Ghost")));
         assertFalse(noData.met());
     }
+
+    @Test
+    void publicInfoUsesSkillAndLevelIds() {
+        assertEquals(new org.skysongdev.skysongCrafting.api.SkillRequirementInfo("metalworking", "novice"),
+                SkillRequirement.parse("METAL:Novice", skills).toInfo(skills));
+        // Written as XP: the level that XP reaches.
+        assertEquals(new org.skysongdev.skysongCrafting.api.SkillRequirementInfo("tande", "competent"),
+                SkillRequirement.parse("t&e:45", skills).toInfo(skills));
+    }
 }

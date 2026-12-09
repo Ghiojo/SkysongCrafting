@@ -5,10 +5,14 @@ import org.bukkit.Material;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.skysongdev.skysongCrafting.GUI.WorkbenchGUIType;
 import org.skysongdev.skysongCrafting.SkysongCrafting;
+import org.skysongdev.skysongCrafting.api.RecipeInfo;
+import org.skysongdev.skysongCrafting.api.SkillRequirementInfo;
 import org.skysongdev.skysongCrafting.data.MaterialCount;
 import org.skysongdev.skysongCrafting.data.item.TemplateItem;
 import org.skysongdev.skysongCrafting.data.output.*;
 import org.skysongdev.skysongCrafting.data.recipe.*;
+import org.skysongdev.skysongCrafting.data.tags.RecipeCatalog;
+import org.skysongdev.skysongCrafting.data.tags.RecipeTagIndex;
 import org.skysongdev.skysongCrafting.data.workstations.Workstation;
 import org.skysongdev.skysongstats.api.Skills;
 
@@ -94,7 +98,11 @@ public class YamlParsingUtils {
         }
     }
 
-    public static void initializeRecipeInstance(File file){
+    /**
+     * Loads one recipe file into the matching maps and, when at least one ingredient combination was
+     * registered, into {@code catalog} for the public API.
+     */
+    public static void initializeRecipeInstance(File file, RecipeCatalog.Builder catalog){
         YamlConfiguration yaml = YamlConfiguration.loadConfiguration(file);
         String recipeType = yaml.getString("recipe_type", "NONE").toUpperCase();
         Material icon = Material.valueOf(yaml.getString("icon", "RED_WOOL"));
@@ -109,24 +117,48 @@ public class YamlParsingUtils {
         String name = yaml.getString("name", "Unnamed Recipe");
         List<RecipeCondition> conditions = RecipeConditionParser.parse(file, yaml);
         if(conditions == null) return; // malformed; already warned
+        RecipeInfo info = recipeInfo(file, yaml, name, tableType, skillRequirements, catalog);
 
+        List<RecipeInstance> registered;
         switch(recipeType){
             case "SHAPED":
-                registerShaped(file, yaml, output, icon, name, tableType, sound, skillRequirements, conditions, null);
-                return;
+                registered = registerShaped(file, yaml, output, icon, name, tableType, sound, skillRequirements, conditions, null);
+                break;
             case "SHAPED_MARKING":
-                registerShaped(file, yaml, output, icon, name, tableType, sound, skillRequirements, conditions, readMarkingPattern(yaml));
-                return;
+                registered = registerShaped(file, yaml, output, icon, name, tableType, sound, skillRequirements, conditions, readMarkingPattern(yaml));
+                break;
             case "SHAPELESS":
-                registerShapeless(file, yaml, output, icon, name, tableType, sound, skillRequirements, conditions, null);
-                return;
+                registered = registerShapeless(file, yaml, output, icon, name, tableType, sound, skillRequirements, conditions, null);
+                break;
             case "SHAPELESS_MARKING":
-                registerShapeless(file, yaml, output, icon, name, tableType, sound, skillRequirements, conditions, readMarkingPattern(yaml));
-                return;
+                registered = registerShapeless(file, yaml, output, icon, name, tableType, sound, skillRequirements, conditions, readMarkingPattern(yaml));
+                break;
             default:
                 SkysongCrafting.Instance().getLogger().warning("Recipe " + file.getName() + " has unknown recipe_type '" + recipeType
                         + "' (expected SHAPED, SHAPELESS, SHAPED_MARKING or SHAPELESS_MARKING). Recipe not loaded.");
+                return;
         }
+        if(registered.isEmpty()) return;
+        for(RecipeInstance recipe : registered) recipe.setInfo(info);
+        catalog.add(info, SkysongCrafting.Instance().getLogger()::warning);
+    }
+
+    /**
+     * The recipe as the public API reports it. {@code recipe_tags:} entries that are not valid tags are
+     * warned about and skipped; the recipe still loads.
+     */
+    private static RecipeInfo recipeInfo(File file, YamlConfiguration yaml, String name, String tableType,
+                                         List<SkillRequirement> skillRequirements, RecipeCatalog.Builder catalog){
+        String id = recipeId(RECIPES_PATH, file.toPath());
+        Set<String> ownTags = RecipeTagIndex.parseTagList(yaml.get("recipe_tags"), "Recipe " + file.getName() + ", recipe_tags",
+                SkysongCrafting.Instance().getLogger()::warning);
+        Set<String> tags = catalog.recipeTags(id, ownTags);
+        List<SkillRequirementInfo> skills = new ArrayList<>();
+        if(!skillRequirements.isEmpty()){
+            Skills statsSkills = SkysongApis.stats().skills();
+            for(SkillRequirement requirement : skillRequirements) skills.add(requirement.toInfo(statsSkills));
+        }
+        return new RecipeInfo(id, name, tableType, ownTags, tags, skills);
     }
 
     /**
@@ -193,15 +225,17 @@ public class YamlParsingUtils {
     /**
      * Registers a shaped recipe under every tag combination of its pattern.
      * @param markingPattern {@code null} for a plain SHAPED recipe, the marks for SHAPED_MARKING
+     * @return the instances registered; empty when the recipe was not loaded
      */
-    private static void registerShaped(File file, YamlConfiguration yaml, OutputInstance output, Material icon, String name,
+    private static List<RecipeInstance> registerShaped(File file, YamlConfiguration yaml, OutputInstance output, Material icon, String name,
                                        String tableType, String sound, List<SkillRequirement> skillRequirements,
                                        List<RecipeCondition> conditions, ArrayList<Boolean> markingPattern){
         ArrayList<String> pattern1D = readPattern(yaml);
         if(pattern1D == null){
             SkysongCrafting.Instance().getLogger().warning("Recipe " + file.getName() + " has no 'pattern'. Recipe not loaded.");
-            return;
+            return List.of();
         }
+        List<RecipeInstance> registered = new ArrayList<>();
         List<ConsumptionRule> slotRules = consumptionRules(pattern1D);
         List<List<String>> combinations = org.skysongdev.skysongCrafting.utils.Utils.generateTagCombinations(stripConsumption(pattern1D));
 
@@ -214,23 +248,27 @@ public class YamlParsingUtils {
             recipe.setConditions(conditions);
             recipe.setId(recipeId(RECIPES_PATH, file.toPath()));
             Instance().getShapedRecipeMap().computeIfAbsent(key, k -> new ArrayList<>()).add(recipe);
+            registered.add(recipe);
         }
+        return registered;
     }
 
     /**
      * Registers a shapeless recipe under every tag combination of its inputs.
      * @param markingPattern {@code null} for a plain SHAPELESS recipe, the marks for SHAPELESS_MARKING
+     * @return the instances registered; empty when the recipe was not loaded
      */
-    private static void registerShapeless(File file, YamlConfiguration yaml, OutputInstance output, Material icon, String name,
+    private static List<RecipeInstance> registerShapeless(File file, YamlConfiguration yaml, OutputInstance output, Material icon, String name,
                                           String tableType, String sound, List<SkillRequirement> skillRequirements,
                                           List<RecipeCondition> conditions, ArrayList<Boolean> markingPattern){
         ArrayList<String> inputs = new ArrayList<>(yaml.getStringList("inputs"));
         List<ConsumptionRule> inputRules = consumptionRules(inputs);
         List<List<String>> combinations = org.skysongdev.skysongCrafting.utils.Utils.generateTagCombinations(stripConsumption(inputs));
+        List<RecipeInstance> registered = new ArrayList<>();
 
         for (List<String> combination : combinations) {
             Map<String, ConsumptionRule> rulesById = shapelessRulesById(combination, inputRules, file);
-            if (rulesById == null) return; // conflicting rules; already warned
+            if (rulesById == null) return registered; // conflicting rules; already warned
             ArrayList<MaterialCount> materialCounts = Instance().inputToMaterialCountList(new ArrayList<>(combination));
             materialCounts.sort(Comparator.comparing(mc -> mc.getId().toLowerCase()));
 
@@ -241,7 +279,9 @@ public class YamlParsingUtils {
             recipe.setConditions(conditions);
             recipe.setId(recipeId(RECIPES_PATH, file.toPath()));
             Instance().getShapelessRecipeMap().computeIfAbsent(materialCounts, k -> new ArrayList<>()).add(recipe);
+            registered.add(recipe);
         }
+        return registered;
     }
 
     /**

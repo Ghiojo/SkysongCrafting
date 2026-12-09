@@ -20,8 +20,8 @@ import org.jetbrains.annotations.NotNull;
  * }</pre>
  *
  * <p>Events need no API object: listen to them like any Bukkit event. They are
- * {@link CraftFinishedEvent}, {@link WorkstationCreateEvent}, {@link WorkstationRemoveEvent} and
- * {@link WorkstationAccessEvent}.
+ * {@link CraftFinishedEvent}, {@link RecipesReloadEvent}, {@link WorkstationCreateEvent},
+ * {@link WorkstationRemoveEvent} and {@link WorkstationAccessEvent}.
  *
  * <p>SkysongCrafting implements this interface; other plugins must not.
  *
@@ -58,4 +58,21 @@ public interface SkysongCraftingApi {
 
     /** Reads the placed workstations. The same object as the {@link Workstations} service. */
     @NotNull Workstations workstations();
+
+    /**
+     * Reads the loaded recipes. The same object as the {@link Recipes} service.
+     *
+     * @return the recipes service
+     * @since 1.2.0
+     */
+    @NotNull Recipes recipes();
+
+    /**
+     * Reads the recipe and output tag vocabulary and its groups. The same object as the
+     * {@link RecipeTags} service.
+     *
+     * @return the recipe tags service
+     * @since 1.2.0
+     */
+    @NotNull RecipeTags recipeTags();
 }

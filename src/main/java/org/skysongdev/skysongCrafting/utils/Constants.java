@@ -21,6 +21,8 @@ public abstract class Constants {
     public static final Path TAGS_PATH = RESOURCES_PATH.resolve("tags");
     public static final Path RECIPES_PATH = RESOURCES_PATH.resolve("recipes");
     public static final Path WORKSTATIONS_PATH = RESOURCES_PATH.resolve("workstations.yml");
+    /** Optional: recipe tag groups and tags by recipe id. */
+    public static final Path RECIPE_TAGS_PATH = RESOURCES_PATH.resolve("recipe_tags.yml");
 
     public static final String PLUGIN_TAG = "<dark_gray>[<gold>SkysongCrafting<dark_gray>] <reset>";
 

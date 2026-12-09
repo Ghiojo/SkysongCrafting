@@ -1,10 +1,12 @@
 package org.skysongdev.skysongCrafting.commands.management;
 
+import org.bukkit.Bukkit;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.CommandSender;
 import org.jetbrains.annotations.NotNull;
 import org.skysongdev.skysongCrafting.SkysongCrafting;
+import org.skysongdev.skysongCrafting.api.RecipesReloadEvent;
 import org.skysongdev.skysongCrafting.listeners.SkysongItemsRegistrationListener;
 
 import java.util.Set;
@@ -32,6 +34,8 @@ public class ReloadCommand implements CommandExecutor {
             sender.sendMessage(SkysongCrafting.GetMM().deserialize(PLUGIN_TAG + "<yellow>SkysongItems does not have these tags yet: "
                     + String.join(", ", missing) + ". Run <white>/si reload</white> so SkysongCrafting can register them."));
         }
+        // After the fact, so listeners read the new recipes and tags.
+        Bukkit.getPluginManager().callEvent(new RecipesReloadEvent());
         return true;
     }
 }

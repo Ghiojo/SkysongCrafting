@@ -1,23 +1,77 @@
 package org.skysongdev.skysongCrafting.api;
 
+import java.util.Collection;
+import java.util.Collections;
+import java.util.List;
 import java.util.Objects;
+import java.util.Set;
+import java.util.TreeSet;
 
 /**
  * A SkysongCrafting recipe as other plugins see it.
  *
- * @param id        the recipe file's path under {@code recipes/}, '/'-joined and without its
- *                  extension, such as {@code shaped/iron_sword}. It is the stable way to tell
- *                  recipes apart: it only changes when the file is renamed or moved.
- * @param name      the recipe's {@code name} as written in its file, in MiniMessage format, such as
- *                  {@code <gold>Iron Sword}. For display only; two recipes can share a name.
- * @param tableType the workstation type the recipe needs ({@code table_type}, a key in
- *                  {@code workstations.yml}), or {@code ANY}
+ * <p>Recipe tags are labels staff put on recipes ({@code recipe_tags:} in the recipe file, and
+ * {@code recipe_tags.yml}). SkysongCrafting gives them no meaning of its own: other plugins decide what
+ * a tag means, for example by changing how much a craft makes. They are not the
+ * {@code #tag} ingredient tags of recipe patterns, nor SkysongItems' item tags. See {@link RecipeTags}
+ * for the syntax and for groups.
+ *
+ * @param id                the recipe file's path under {@code recipes/}, '/'-joined and without its
+ *                          extension, such as {@code shaped/iron_sword}. It is the stable way to tell
+ *                          recipes apart: it only changes when the file is renamed or moved.
+ * @param name              the recipe's {@code name} as written in its file, in MiniMessage format, such as
+ *                          {@code <gold>Iron Sword}. For display only; two recipes can share a name.
+ * @param tableType         the workstation type the recipe needs ({@code table_type}, a key in
+ *                          {@code workstations.yml}), or {@code ANY}
+ * @param ownTags           the recipe tags written in the recipe file's {@code recipe_tags:} list, without the
+ *                          ones {@code recipe_tags.yml} adds. Sorted and unmodifiable. Since 1.2.0.
+ * @param tags              every recipe tag the recipe has: its own tags, the tags {@code recipe_tags.yml}'s
+ *                          {@code by_recipe} gives its id, and every group that contains any of those,
+ *                          followed through groups of groups. Sorted and unmodifiable; always contains
+ *                          {@code ownTags}. Since 1.2.0.
+ * @param skillRequirements the recipe's {@code skill_requirements}, in file order. Unmodifiable. Since 1.2.0.
  * @since 1.1.0
  */
-public record RecipeInfo(String id, String name, String tableType) {
+public record RecipeInfo(String id, String name, String tableType, Set<String> ownTags, Set<String> tags,
+                         List<SkillRequirementInfo> skillRequirements) {
     public RecipeInfo {
         Objects.requireNonNull(id, "id");
         Objects.requireNonNull(name, "name");
         Objects.requireNonNull(tableType, "tableType");
+        ownTags = sortedCopy(ownTags, "ownTags");
+        TreeSet<String> allTags = new TreeSet<>(Objects.requireNonNull(tags, "tags"));
+        allTags.addAll(ownTags);
+        tags = sortedCopy(allTags, "tags");
+        skillRequirements = List.copyOf(Objects.requireNonNull(skillRequirements, "skillRequirements"));
+    }
+
+    /**
+     * A recipe with no recipe tags and no skill requirements. Kept so code built against API 1.1.0
+     * still compiles and runs.
+     *
+     * @param id        see {@link #id()}
+     * @param name      see {@link #name()}
+     * @param tableType see {@link #tableType()}
+     */
+    public RecipeInfo(String id, String name, String tableType) {
+        this(id, name, tableType, Set.of(), Set.of(), List.of());
+    }
+
+    /**
+     * Whether the recipe has this tag among {@link #tags()} (so groups count).
+     *
+     * @param tag a recipe tag, such as {@code nails} or {@code economy:bulk}
+     * @return true when the recipe has it
+     * @since 1.2.0
+     */
+    public boolean hasTag(String tag) {
+        return tags.contains(tag);
+    }
+
+    private static Set<String> sortedCopy(Collection<String> values, String what) {
+        Objects.requireNonNull(values, what);
+        TreeSet<String> sorted = new TreeSet<>();
+        for (String value : values) sorted.add(Objects.requireNonNull(value, what + " holds null"));
+        return Collections.unmodifiableSortedSet(sorted);
     }
 }

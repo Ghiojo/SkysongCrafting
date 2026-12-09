@@ -1,12 +1,14 @@
 /**
  * SkysongCrafting's public API. Start at {@link org.skysongdev.skysongCrafting.api.SkysongCraftingApi#get()}
- * to read placed workstations, and listen to
+ * to read placed workstations, recipes and recipe tags, and listen to
  * {@link org.skysongdev.skysongCrafting.api.CraftFinishedEvent},
+ * {@link org.skysongdev.skysongCrafting.api.RecipesReloadEvent},
  * {@link org.skysongdev.skysongCrafting.api.WorkstationCreateEvent},
  * {@link org.skysongdev.skysongCrafting.api.WorkstationRemoveEvent} and
  * {@link org.skysongdev.skysongCrafting.api.WorkstationAccessEvent}.
- * {@link org.skysongdev.skysongCrafting.api.Workstations} is also registered on its own with the Bukkit
- * services manager, as in API 1.0.0.
+ * {@link org.skysongdev.skysongCrafting.api.Workstations},
+ * {@link org.skysongdev.skysongCrafting.api.Recipes} and {@link org.skysongdev.skysongCrafting.api.RecipeTags}
+ * are also registered on their own with the Bukkit services manager.
  * <p>
  * Only the classes in this package are published API. Everything else in SkysongCrafting can change
  * without notice.

@@ -1,0 +1,18 @@
+# Recipe tags and output tags: labels for other plugins (SkysongCrafting gives them no meaning).
+# Recipes get tags with `recipe_tags: [nails, rope]` in their own file; this file adds groups and
+# tags by recipe id. See docs/RECIPE_FORMAT.md.
+#
+# A tag is lowercase a-z 0-9 _ - . with an optional namespace: prefix (nails, economy:bulk).
+# Invalid tags are logged and skipped. Reloaded by /sc reload.
+
+# A recipe (or output entry) with any member tag also has the group tag. Groups can contain groups.
+# A loop (a group that ends up inside itself) is logged and cut.
+groups:
+  bulk_goods: [nails, rope, linen, planks]
+  textiles: [linen, wool_cloth]
+
+# Tags by recipe id (the recipe file's path under recipes/, without extension).
+# * matches any text inside one path part: "shapeless/linen_*" matches shapeless/linen_shirt,
+# not shapeless/linen/shirt.
+by_recipe:
+  "shapeless/linen_*": [linen]

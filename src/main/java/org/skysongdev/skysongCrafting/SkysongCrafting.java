@@ -4,11 +4,19 @@ import net.kyori.adventure.text.minimessage.MiniMessage;
 import org.bukkit.Bukkit;
 import org.bukkit.plugin.ServicePriority;
 import org.bukkit.plugin.java.JavaPlugin;
+import org.skysongdev.skysongCrafting.api.RecipeTags;
+import org.skysongdev.skysongCrafting.api.Recipes;
 import org.skysongdev.skysongCrafting.api.SkysongCraftingApi;
 import org.skysongdev.skysongCrafting.api.Workstations;
+import org.skysongdev.skysongCrafting.apiimpl.RecipeTagsImpl;
+import org.skysongdev.skysongCrafting.apiimpl.RecipesImpl;
 import org.skysongdev.skysongCrafting.apiimpl.SkysongCraftingApiImpl;
 import org.skysongdev.skysongCrafting.commands.SkysongCraftingCommand;
 import org.skysongdev.skysongCrafting.data.database.Database;
+import org.skysongdev.skysongCrafting.data.tags.RecipeCatalog;
+import org.skysongdev.skysongCrafting.data.tags.RecipeTagIndex;
+import org.bukkit.configuration.ConfigurationSection;
+import org.bukkit.configuration.file.YamlConfiguration;
 import org.skysongdev.skysongCrafting.data.workstations.WorkstationService;
 import org.skysongdev.skysongCrafting.listeners.GUIListener;
 import org.skysongdev.skysongCrafting.listeners.RandomIdListener;
@@ -26,10 +34,13 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.sql.SQLException;
 import java.util.Enumeration;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.jar.JarEntry;
 import java.util.jar.JarFile;
 
 import static org.skysongdev.skysongCrafting.utils.Constants.RECIPES_PATH;
+import static org.skysongdev.skysongCrafting.utils.Constants.RECIPE_TAGS_PATH;
 
 public final class SkysongCrafting extends JavaPlugin {
     public static SkysongCrafting instance;
@@ -78,7 +89,11 @@ public final class SkysongCrafting extends JavaPlugin {
         // Workstations stays registered on its own for plugins built against API 1.0.0.
         Workstations workstations = new WorkstationService();
         getServer().getServicesManager().register(Workstations.class, workstations, this, ServicePriority.Normal);
-        getServer().getServicesManager().register(SkysongCraftingApi.class, new SkysongCraftingApiImpl(workstations), this, ServicePriority.Normal);
+        Recipes recipes = new RecipesImpl();
+        RecipeTags recipeTags = new RecipeTagsImpl();
+        getServer().getServicesManager().register(Recipes.class, recipes, this, ServicePriority.Normal);
+        getServer().getServicesManager().register(RecipeTags.class, recipeTags, this, ServicePriority.Normal);
+        getServer().getServicesManager().register(SkysongCraftingApi.class, new SkysongCraftingApiImpl(workstations, recipes, recipeTags), this, ServicePriority.Normal);
 
         getLogger().info("Loaded " + Utils.Instance().getWorkstationTypes().size() + " workstation type(s), "
                 + Utils.getWorkstationReferences().size() + " placed workstation(s), "
@@ -113,20 +128,50 @@ public final class SkysongCrafting extends JavaPlugin {
         // The tags SkysongCrafting registers with SkysongItems; random_id outputs add theirs while loading.
         Utils.Instance().getRequiredStringTags().clear();
         Utils.Instance().getRequiredStringTags().add(Constants.CRAFTING_KEY_STRING);
+        RecipeCatalog.Builder catalog = new RecipeCatalog.Builder(loadRecipeTagIndex());
         for(File file : RECIPES_PATH.resolve("shaped").toFile().listFiles()){
-            loadRecipeFileSafely(file);
+            loadRecipeFileSafely(file, catalog);
         }
         for(File file : RECIPES_PATH.resolve("shapeless").toFile().listFiles()){
-            loadRecipeFileSafely(file);
+            loadRecipeFileSafely(file, catalog);
         }
         for(File file : RECIPES_PATH.resolve("smelting").toFile().listFiles()){
-            loadRecipeFileSafely(file);
+            loadRecipeFileSafely(file, catalog);
         }
+        RecipeCatalog.publish(catalog.build());
     }
 
-    private void loadRecipeFileSafely(File file){
+    /** Reads the optional recipe_tags.yml; no file means no groups and no tags by recipe id. */
+    private RecipeTagIndex loadRecipeTagIndex(){
+        File file = RECIPE_TAGS_PATH.toFile();
+        if(!file.isFile()) return RecipeTagIndex.EMPTY;
+        YamlConfiguration yaml = new YamlConfiguration();
+        // Tags and recipe ids may contain dots, so dots must not split keys into paths.
+        yaml.options().pathSeparator('\u0000');
         try {
-            YamlParsingUtils.initializeRecipeInstance(file);
+            yaml.load(file);
+        } catch (IOException | org.bukkit.configuration.InvalidConfigurationException e) {
+            getLogger().warning("recipe_tags.yml could not be read (" + e.getMessage() + "). No recipe tag groups or tags by recipe id are loaded.");
+            return RecipeTagIndex.EMPTY;
+        }
+        return RecipeTagIndex.parse(sectionMap(yaml, "groups"), sectionMap(yaml, "by_recipe"), getLogger()::warning);
+    }
+
+    private Map<String, Object> sectionMap(YamlConfiguration yaml, String key){
+        if(!yaml.contains(key)) return null;
+        ConfigurationSection section = yaml.getConfigurationSection(key);
+        if(section == null){
+            getLogger().warning("recipe_tags.yml: '" + key + "' must be a map. Ignored.");
+            return null;
+        }
+        Map<String, Object> values = new LinkedHashMap<>();
+        for(String child : section.getKeys(false)) values.put(child, section.get(child));
+        return values;
+    }
+
+    private void loadRecipeFileSafely(File file, RecipeCatalog.Builder catalog){
+        try {
+            YamlParsingUtils.initializeRecipeInstance(file, catalog);
         } catch (Exception e) {
             getLogger().warning("Failed to load recipe file '" + file.getName() + "': " + e);
         }
@@ -155,7 +200,8 @@ public final class SkysongCrafting extends JavaPlugin {
                 "output/",
                 "tags/",
                 "recipes/",
-                "workstations.yml"
+                "workstations.yml",
+                "recipe_tags.yml"
         };
 
         try {

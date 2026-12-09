@@ -14,6 +14,10 @@ sound: "entity.villager.work_toolsmith"
 # Name of the recipe that shows up on the icon
 name: "Shaped Recipe"
 
+# Optional recipe tags: labels other plugins can react to (SkysongCrafting gives them no meaning).
+# Lowercase a-z 0-9 _ - . with an optional namespace: prefix. Groups and tags by recipe id are in recipe_tags.yml.
+recipe_tags: [nails]
+
 # Output of the recipe, must be formatted like "type:filename". Type must be the folder name.
 # Filename does not include the .yaml extension.
 output: "basic:basic_output"

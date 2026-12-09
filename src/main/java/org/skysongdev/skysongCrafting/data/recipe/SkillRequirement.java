@@ -1,5 +1,6 @@
 package org.skysongdev.skysongCrafting.data.recipe;
 
+import org.skysongdev.skysongCrafting.api.SkillRequirementInfo;
 import org.skysongdev.skysongstats.api.CharacterId;
 import org.skysongdev.skysongstats.api.Skill;
 import org.skysongdev.skysongstats.api.SkillLevel;
@@ -77,6 +78,15 @@ public final class SkillRequirement {
 
     public Skill getSkill() {
         return skill;
+    }
+
+    /**
+     * This requirement for the public API: the skill's id and the required level's id. A requirement
+     * written as XP gives the level that XP reaches; a level removed from skills.yml keeps the id written.
+     */
+    public SkillRequirementInfo toInfo(Skills skills) {
+        String level = levelId != null ? levelId : skills.levelFor(xp).id();
+        return new SkillRequirementInfo(skill.id(), level);
     }
 
     /**

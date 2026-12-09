@@ -1,6 +1,8 @@
 package org.skysongdev.skysongCrafting.apiimpl;
 
 import org.jetbrains.annotations.NotNull;
+import org.skysongdev.skysongCrafting.api.RecipeTags;
+import org.skysongdev.skysongCrafting.api.Recipes;
 import org.skysongdev.skysongCrafting.api.SkysongCraftingApi;
 import org.skysongdev.skysongCrafting.api.Workstations;
 
@@ -10,9 +12,13 @@ public final class SkysongCraftingApiImpl implements SkysongCraftingApi {
     public static final String API_VERSION = "1.1.0";
 
     private final Workstations workstations;
+    private final Recipes recipes;
+    private final RecipeTags recipeTags;
 
-    public SkysongCraftingApiImpl(Workstations workstations) {
+    public SkysongCraftingApiImpl(Workstations workstations, Recipes recipes, RecipeTags recipeTags) {
         this.workstations = workstations;
+        this.recipes = recipes;
+        this.recipeTags = recipeTags;
     }
 
     @Override
@@ -23,5 +29,15 @@ public final class SkysongCraftingApiImpl implements SkysongCraftingApi {
     @Override
     public @NotNull Workstations workstations() {
         return workstations;
+    }
+
+    @Override
+    public @NotNull Recipes recipes() {
+        return recipes;
+    }
+
+    @Override
+    public @NotNull RecipeTags recipeTags() {
+        return recipeTags;
     }
 }
