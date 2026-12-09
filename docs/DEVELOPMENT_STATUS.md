@@ -198,6 +198,47 @@ Branch: `feature/recipe-trait-values-and-lore`.
 - Checks: composite engine + parser compiled against the SkysongItems 1.4.0 api sources, adventure
   4.17 and Bukkit stubs; `CompositeOutputParserTest` 33/33.
 
+## Milestone 9 — tag-driven yield and roll hooks, API 1.2.0 (2026-12-09; awaiting owner build and test)
+
+Asked for so SkysongEconomy (and later SkysongCalendar, SkysongPolitics, SkysongMetrics) can change how much a
+craft makes and how random outputs roll. Hard rule: SkysongCrafting never depends on any plugin that uses the
+hooks and knows nothing of businesses, skill picks or tiers; tags have no meaning here. Six stacked PRs:
+
+1. `feature/recipe-tags` (#15): `recipe_tags:` on recipes; `recipe_tags.yml` (`groups:` transitive, loops cut
+   with a warning; `by_recipe:` with `*` inside one path part; read with a NUL path separator so dots stay in
+   keys). `RecipeTagIndex` + `RecipeCatalog` (one public entry per recipe file, not per `#tag` combination).
+   API: `RecipeInfo.ownTags/tags/skillRequirements` (3-arg constructor kept), `SkillRequirementInfo`,
+   `Recipes`, `RecipeTags`, `RecipesReloadEvent` (after `/sc reload` only).
+2. `feature/output-tags` (#16): fix: random `chances` stay on their entry when an output item is skipped
+   (entries keep their file index, `TemplateItem.entryIndex`); wrong `chances` length refuses the output.
+   feat: `output_tags:` parallel to `output_items` on basic/random/random_id; composite warns and ignores.
+3. `feature/craft-yield-event` (#17): `CraftYieldEvent` (cancellable, percent/flat/multiply modifiers with
+   `YieldSource` + `ResultFilter`), `config.yml` `yield:` (rounding, min_amount, max_multiplier; read on
+   enable and `/sc reload`, which now reloads config.yml), recipe `yield: open|locked` (random_id and
+   composite locked by default), results split into max-size stacks, leftovers dropped at the player's feet
+   (craft and, as a separate fix, `ReturnItems`), `CraftFinishedEvent.getYield()`. Maths in `data/yield`.
+4. `feature/craft-roll-event` (#18): `CraftRollEvent` (weight by tag / index, rolls), fired before the roll;
+   the roll moved into `RandomOutput.roll(plan)`; all-zero weights fall back to base chances with one warning
+   per recipe; `CraftFinishedEvent.getRollChanges()`.
+5. `feature/craft-button-yield-preview` (#19): both events fired with `isPreview()` when the button is drawn;
+   lore shows adjusted amounts (`1.5 → 1 or 2`), chances, rolls and one line per source label; cancelled
+   preview shows the refusal button with the message; nothing applied = button unchanged.
+6. `feature/yield-hooks-docs-and-api-1.2.0`: `docs/RECIPE_FORMAT.md`, README API section, this record,
+   `apiVersion()` 1.2.0. Example files show `recipe_tags`, `yield`, `output_tags` and `recipe_tags.yml`.
+
+Decisions confirmed by the owner (2026-12-09): entry index = position in `output_items` as written,
+composite `-1`; XP-written skill requirements report the level that XP reaches; uppercase tags are invalid;
+an untouched result is never clamped, cap = `max(min_amount, floor(base × max_multiplier))`, `min_amount: 0`
+lets a result disappear; preview runs only after skill/condition/table checks, random previews one result per
+entry, composite outputs aren't run in a preview; `getResults()` of the finished event may hold split stacks,
+`getYield()` is per result before splitting.
+
+Checks: whole plugin compiled against hand-written Bukkit stubs and the SkysongItems/SkysongStats api sources
+(Paper and JitPack unreachable from the assistant's environment); unit tests 123/123 (`RecipeTagIndexTest`,
+`RecipeCatalogTest`, `RecipesServicesTest`, `RecipeInfoTest`, `OutputEntryParserTest`, `YieldCalculatorTest`,
+`YieldSettingsTest`, `RollCalculatorTest`, `PreviewTextTest`, `CraftYieldEventTest`, `CraftRollEventTest`).
+Known limit: the workstation GUI is shared, so the button preview is the one of whoever last updated it.
+
 ## Later / optional
 - Shapeless conditional recipes already covered (conditions work on any recipe type).
 - Composite steps for name editing, if wanted (lore lines: `lore` step, milestone 8).

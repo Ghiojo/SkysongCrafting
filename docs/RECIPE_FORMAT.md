@@ -16,6 +16,8 @@ decides how the file is read.
 | `sound` | Sound key played on craft, e.g. `entity.villager.work_toolsmith` |
 | `output` | `type:file`, e.g. `basic:iron_ingot` or `composite:add_layer` |
 | `skill_requirements` | List of `skill:level`, e.g. `["metalworking:novice"]`; may be empty. See [Skill requirements](#skill-requirements) |
+| `recipe_tags` | Optional list of recipe tags, e.g. `[bulk_goods, nails]`. See [Recipe tags](#recipe-tags) |
+| `yield` | Optional `open` or `locked`: whether other plugins may change how much the recipe makes. See [Yield](#yield) |
 
 ## Skill requirements
 
@@ -100,3 +102,87 @@ conditions:
 craft button turns yellow and its lore shows the condition and the actual value, e.g.
 `marked:0 tag:layer_count < 8 (is 8)`. A malformed condition refuses the recipe at load with a
 warning naming the file and the entry number.
+
+## Recipe tags
+
+Recipe tags are labels for **other plugins**. SkysongCrafting gives them no meaning: it loads them,
+shows them through its API and fires events, and plugins such as SkysongEconomy decide what a tag does
+(for example, more nails from a smithy that owns the bench). They are not the `#tag` ingredient tags
+above, nor SkysongItems' item tags, so they are always called *recipe tags* (and *output tags* below).
+
+```yaml
+recipe_tags: [bulk_goods, nails]
+```
+
+- A tag is lowercase `a-z 0-9 _ - .`, optionally with a `namespace:` prefix: `nails`, `bulk_goods`,
+  `economy:bulk`. An invalid tag (`Nails`, `two words`) is logged with the file name and skipped; the
+  recipe still loads.
+- No tags by default. A recipe without tags never gets anything from tag-driven plugins.
+- A recipe's **own tags** are what its file says. Its **tags** are its own tags, plus those
+  `recipe_tags.yml` gives its id, plus every group containing any of them (followed through groups of
+  groups). Plugins see both (`RecipeInfo.ownTags()` / `tags()`).
+
+### `recipe_tags.yml`
+
+Optional, in the plugin folder next to `config.yml`. Copied on first run and reloaded by `/sc reload`.
+
+```yaml
+groups:            # a recipe with any member tag also has the group tag; groups can contain groups
+  bulk_goods: [nails, rope, linen, planks]
+  trade_goods: [bulk_goods, dyes]
+by_recipe:         # tags by recipe id; * matches within one path part
+  "shapeless/linen_*": [linen]
+```
+
+- `groups`: a recipe tagged `nails` also has `bulk_goods` and, through it, `trade_goods`. A loop (a
+  group that ends up inside itself) is logged, naming the loop, and the member that closes it is dropped.
+- `by_recipe`: keys are recipe ids (the file's path under `recipes/` without extension). `*` matches any
+  text inside one path part: `shapeless/linen_*` matches `shapeless/linen_shirt`, not
+  `shapeless/linen/shirt`. Quote keys that contain `*`.
+- Groups apply to output tags too: recipe and output tags are one vocabulary.
+
+## Output tags
+
+`basic`, `random` and `random_id` output files may tag their entries. `output_tags` runs parallel to
+`output_items`, one list of tags per entry (`[]` for none), like `chances`:
+
+```yaml
+output_items: ["flax*3", "flax_waste"]
+chances: [0.7, 0.3]
+output_tags:
+  - [textiles]
+  - [undesirable]
+```
+
+- Same syntax and groups as recipe tags. A list whose length differs from `output_items` refuses the
+  output (and so the recipe) with a warning; a single invalid tag is logged and skipped.
+- `undesirable` is only a convention (e.g. a by-product other plugins may make rarer); SkysongCrafting
+  treats it like any other tag.
+- Composite outputs have no entries, so they have no output tags; the key is ignored with a warning.
+- Entries are numbered by their position in `output_items` as written, from 0. A skipped entry (a
+  missing saved item) keeps its number, and the entries after it keep their `chances` and `output_tags`.
+
+## Yield
+
+Other plugins can change how much a craft makes (`CraftYieldEvent`) and how a random output rolls
+(`CraftRollEvent`); see the README. SkysongCrafting applies their requests with its own limits from
+`config.yml`:
+
+```yaml
+yield:
+  rounding: chance   # chance | down | up | nearest; chance: 2.5 → 2 or 3, 50/50
+  min_amount: 1
+  max_multiplier: 4
+```
+
+- A modified result is `base × multipliers × (1 + percentages / 100) + flat amounts`, rounded, then kept
+  between `min_amount` and `base × max_multiplier`. A result nothing changes gives exactly what the
+  output says. Missing keys use the defaults above.
+- `yield: open | locked` in a recipe decides whether amounts may change. Default `open` for `basic` and
+  `random` outputs, `locked` for `random_id` (a stack of copies would share one id) and `composite` (it
+  edits an ingredient, so more of it would copy that ingredient). A locked recipe can still be refused by
+  a plugin, and its random rolls can still be changed.
+- A result larger than the item's stack size is split into several stacks. Whatever fits neither in the
+  output slots nor in the player's inventory drops at the player's feet.
+- The craft button's lore previews the changes (amounts, chances, and which shop or effect caused them).
+

@@ -20,7 +20,8 @@ import org.jetbrains.annotations.NotNull;
  * }</pre>
  *
  * <p>Events need no API object: listen to them like any Bukkit event. They are
- * {@link CraftFinishedEvent}, {@link RecipesReloadEvent}, {@link WorkstationCreateEvent},
+ * {@link CraftFinishedEvent}, {@link CraftYieldEvent}, {@link CraftRollEvent},
+ * {@link RecipesReloadEvent}, {@link WorkstationCreateEvent},
  * {@link WorkstationRemoveEvent} and {@link WorkstationAccessEvent}.
  *
  * <p>SkysongCrafting implements this interface; other plugins must not.
@@ -52,7 +53,8 @@ public interface SkysongCraftingApi {
      * and log a clear message instead of failing with {@link NoSuchMethodError}. Adding methods or
      * events raises the minor version; removing or changing one raises the major.
      *
-     * @return the API version, for example {@code "1.1.0"}
+     * @return the API version, for example {@code "1.2.0"} (1.2.0 added recipe and output tags,
+     *         {@link CraftYieldEvent} and {@link CraftRollEvent})
      */
     @NotNull String apiVersion();
 
