@@ -81,7 +81,7 @@ class CraftYieldEventTest {
         WorkstationInfo bench = new WorkstationInfo("world", 1, 2, 3, "anvil", "Anvil", java.util.UUID.randomUUID(), List.of(), false);
         YieldModifier bulk = new YieldModifier(SHOP, ResultFilter.all(), YieldModifier.Kind.PERCENT, 50);
         YieldOutcome outcome = new YieldOutcome(new ItemStack(Material.STONE, 6), 4, 6, Set.of("nails"), 0, List.of(bulk));
-        CraftFinishedEvent event = new CraftFinishedEvent(player(), bench, RECIPE, List.of(), List.of(), List.of(outcome));
+        CraftFinishedEvent event = new CraftFinishedEvent(player(), bench, RECIPE, List.of(), List.of(), List.of(outcome), List.of());
 
         assertEquals(1, event.getYield().size());
         assertEquals(4, event.getYield().get(0).baseAmount());

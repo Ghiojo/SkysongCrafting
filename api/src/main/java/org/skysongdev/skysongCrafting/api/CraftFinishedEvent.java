@@ -32,6 +32,7 @@ public final class CraftFinishedEvent extends Event {
     private final List<ItemStack> results;
     private final List<ItemStack> ingredients;
     private final List<YieldOutcome> yield;
+    private final List<RollModifier> rollChanges;
 
     /**
      * Only SkysongCrafting fires this event. The item lists are copied, stack by stack. Kept from API 1.1.0;
@@ -39,24 +40,26 @@ public final class CraftFinishedEvent extends Event {
      */
     public CraftFinishedEvent(@NotNull Player player, @NotNull WorkstationInfo workstation, @NotNull RecipeInfo recipe,
                               @NotNull List<ItemStack> results, @NotNull List<ItemStack> ingredients) {
-        this(player, workstation, recipe, results, ingredients, List.of());
+        this(player, workstation, recipe, results, ingredients, List.of(), List.of());
     }
 
     /**
      * Only SkysongCrafting fires this event. The item lists are copied, stack by stack.
      *
-     * @param yield one outcome per result, see {@link #getYield()}
+     * @param yield       one outcome per result, see {@link #getYield()}
+     * @param rollChanges the roll modifiers that applied, see {@link #getRollChanges()}
      * @since 1.2.0
      */
     public CraftFinishedEvent(@NotNull Player player, @NotNull WorkstationInfo workstation, @NotNull RecipeInfo recipe,
                               @NotNull List<ItemStack> results, @NotNull List<ItemStack> ingredients,
-                              @NotNull List<YieldOutcome> yield) {
+                              @NotNull List<YieldOutcome> yield, @NotNull List<RollModifier> rollChanges) {
         this.player = Objects.requireNonNull(player, "player");
         this.workstation = Objects.requireNonNull(workstation, "workstation");
         this.recipe = Objects.requireNonNull(recipe, "recipe");
         this.results = copy(results, "results");
         this.ingredients = copy(ingredients, "ingredients");
         this.yield = List.copyOf(Objects.requireNonNull(yield, "yield"));
+        this.rollChanges = List.copyOf(Objects.requireNonNull(rollChanges, "rollChanges"));
     }
 
     private static List<ItemStack> copy(List<ItemStack> items, String what) {
@@ -116,6 +119,17 @@ public final class CraftFinishedEvent extends Event {
      */
     public @NotNull List<YieldOutcome> getYield() {
         return yield;
+    }
+
+    /**
+     * The {@link CraftRollEvent} modifiers that changed how a random output rolled: weight changes that matched
+     * at least one entry and every rolls change, in the order they were added.
+     *
+     * @return the roll modifiers; empty for other outputs or when none applied; unmodifiable
+     * @since 1.2.0
+     */
+    public @NotNull List<RollModifier> getRollChanges() {
+        return rollChanges;
     }
 
     @Override
