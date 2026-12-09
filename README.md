@@ -12,7 +12,7 @@ one of the ingredients or builds a new item using data read from the others.
 
 | Document | What it covers |
 |---|---|
-| [`docs/RECIPE_FORMAT.md`](docs/RECIPE_FORMAT.md) | Recipe files: shaped / shapeless patterns, tags, consumption suffixes (`^N`, `!keep`), marking, conditions |
+| [`docs/RECIPE_FORMAT.md`](docs/RECIPE_FORMAT.md) | Recipe files: shaped / shapeless patterns, tags, consumption suffixes (`^N`, `!keep`), marking, conditions, recipe and output tags (`recipe_tags.yml`), `yield` |
 | [`docs/COMPOSITE_FORMAT.md`](docs/COMPOSITE_FORMAT.md) | Composite output templates: steps, placeholders, failure behaviour |
 | [`docs/DEVELOPMENT_STATUS.md`](docs/DEVELOPMENT_STATUS.md) | Continuation record: decisions, what is done, what is next |
 
@@ -39,7 +39,8 @@ publishes from their repositories (`com.github.Ghiojo:Skysong-Special-Items:1.4.
 
 ## Public API
 
-Other plugins can read workstations and react to crafts and workstations. Only
+Other plugins can read workstations, recipes and recipe tags, react to crafts and workstations, and
+change how much a craft makes and how random outputs roll. Only
 `org.skysongdev.skysongCrafting.api` is public API; it lives in the `api/` module, which JitPack
 publishes on its own (like SkysongItems' api module). Its classes also ship inside the plugin jar.
 
@@ -51,7 +52,7 @@ dependencies { compileOnly 'com.github.Ghiojo.SkysongCrafting:api:<tag>' }
 Add `SkysongCrafting` to `depend` or `softdepend` in your `plugin.yml`, then:
 
 ```java
-SkysongCraftingApi crafting = SkysongCraftingApi.get();   // apiVersion(), workstations()
+SkysongCraftingApi crafting = SkysongCraftingApi.get();   // apiVersion(), workstations(), recipes(), recipeTags()
 
 @EventHandler
 public void onCraft(CraftFinishedEvent event) {
@@ -64,18 +65,81 @@ public void onCraft(CraftFinishedEvent event) {
 
 | Type | What it does |
 |---|---|
-| `SkysongCraftingApi` | Entry point: `SkysongCraftingApi.get()`, `apiVersion()` (`1.1.0`), `workstations()` |
-| `CraftFinishedEvent` | A craft finished: after the ingredients were consumed and the results placed. Player, `WorkstationInfo`, `RecipeInfo`, results, ingredients (copies as they were before the craft). Not fired for refused crafts |
-| `RecipeInfo` | A recipe: `id` (its file's path under `recipes/` without extension, e.g. `shaped/iron_sword`), `name` (MiniMessage), `tableType` |
+| `SkysongCraftingApi` | Entry point: `SkysongCraftingApi.get()`, `apiVersion()` (`1.2.0`), `workstations()`, `recipes()`, `recipeTags()` |
+| `CraftFinishedEvent` | A craft finished: after the ingredients were consumed and the results placed. Player, `WorkstationInfo`, `RecipeInfo`, results (placed stacks), ingredients (copies as they were before the craft), `getYield()` (per result: base amount, final amount, output tags, modifiers applied) and `getRollChanges()` (1.2.0). Not fired for refused crafts |
+| `CraftYieldEvent` | Before anything is consumed: listeners add `percent` / `flat` / `multiply` modifiers or cancel with a message (1.2.0, see below) |
+| `CraftRollEvent` | Before a random output rolls: listeners change entry weights (`weight` by output tag, `weightOf` by index) and `rolls` (1.2.0, see below) |
+| `RecipeInfo` | A recipe: `id` (its file's path under `recipes/` without extension, e.g. `shaped/iron_sword`), `name` (MiniMessage), `tableType`; 1.2.0: `ownTags()`, `tags()` (with groups), `skillRequirements()` (SkysongStats skill and level ids) |
+| `Recipes` | Read loaded recipes: `byId`, `all`, `withTag`, `withAnyTag`, `withAllTags` (expanded tags). Also a service of its own (1.2.0) |
+| `RecipeTags` | The recipe/output tag vocabulary: `known()`, `groups()`, `expand(tag)`, `members(group)`, `isValid(tag)`. Also a service of its own (1.2.0) |
+| `RecipesReloadEvent` | `/sc reload` finished; read recipes and tags again (1.2.0) |
 | `Workstations` | Read placed workstations: `at(block)` / `at(world, x, y, z)` and `all()`. Read-only, main thread, returns copies. Also registered on its own with the services manager (API 1.0.0) |
 | `WorkstationInfo` | A workstation at the moment it was read: block (world, x, y, z), type id and name, owner, members, public flag, `canUse(uuid)` |
 | `WorkstationCreateEvent` | After `/sc workbench create` saved a workstation |
 | `WorkstationRemoveEvent` | After a workstation was removed; `getCause()` is `DELETED` (`/sc workbench delete`), `BROKEN` or `REPLACED` (a new one was created on its block; the create event follows) |
 | `WorkstationAccessEvent` | A player who isn't owner, member or bypassing tried to open a private workstation; `setAllowed(true)` lets them in |
 
-A workstation is identified by its block. Events fire on the main thread and can't be cancelled.
-`events.CraftingEvent` is internal (it fires before the ingredients are used, so results can be
+A workstation is identified by its block. Events fire on the main thread; only `CraftYieldEvent` can be
+cancelled. `events.CraftingEvent` is internal (it fires before the ingredients are used, so results can be
 edited) and can change without notice; use `CraftFinishedEvent`.
+
+### Changing yields and rolls (API 1.2.0)
+
+Staff put recipe tags on recipes and output tags on output entries ([`docs/RECIPE_FORMAT.md`](docs/RECIPE_FORMAT.md));
+SkysongCrafting gives them no meaning. Your plugin decides what a tag does and asks for changes through
+the events; SkysongCrafting applies them with its own limits (`yield:` in `config.yml`). Check the version
+before registering:
+
+```java
+if (compare(SkysongCraftingApi.get().apiVersion(), "1.2.0") >= 0) {
+    getServer().getPluginManager().registerEvents(new CraftingHooks(), this);
+}
+```
+
+```java
+public final class CraftingHooks implements Listener {
+    private static final YieldSource SMITHY = new YieldSource("MyPlugin", "<gold>Ironhand Smithy");
+
+    @EventHandler
+    public void onYield(CraftYieldEvent event) {
+        if (!event.getRecipe().hasTag("bulk_goods")) return;          // untagged recipes get nothing
+        if (event.getWorkstation().isEmpty()) return;
+        event.percent(SMITHY, ResultFilter.all(), 50);                 // +50%
+        event.flat(SMITHY, ResultFilter.withOutputTag("nails"), 1);    // +1 on the nails entry
+        // event.setCancelled(true); event.setCancelMessage(Component.text("The forge is cold"));
+    }
+
+    @EventHandler
+    public void onRoll(CraftRollEvent event) {
+        event.weight(SMITHY, Set.of("undesirable"), 0.6);              // by-products 40% less likely
+        event.rolls(SMITHY, 0, 1);                                     // up to one extra roll
+    }
+
+    @EventHandler
+    public void onFinished(CraftFinishedEvent event) {
+        for (YieldOutcome outcome : event.getYield()) {
+            record(event.getRecipe().id(), outcome.baseAmount(), outcome.finalAmount(), outcome.applied());
+        }
+    }
+}
+```
+
+- `CraftRollEvent` fires first (random outputs only, before the roll), then `CraftYieldEvent` (every craft,
+  after the results are made, before anything is consumed), then `CraftFinishedEvent`.
+- Modifiers only add requests; later listeners see earlier ones with `getModifiers()`. Per result:
+  `base × Π multiply × (1 + Σ percent / 100) + Σ flat`, rounded (`chance` / `down` / `up` / `nearest`) and
+  clamped to `[min_amount, base × max_multiplier]`. A result no modifier matches is never touched.
+- `ResultFilter.all()`, `withOutputTag(...)` (expanded tags), `entry(index)` (position in `output_items`).
+- Weights: each entry's base chance times every matching factor, re-normalised; all zero falls back to
+  the base chances. Rolls are clamped to 0+ and min ≤ max.
+- `yield: locked` recipes (default for `random_id` and `composite`) ignore amount modifiers but still fire
+  the event (read, cancel) and still allow roll changes.
+- **Previews:** both events are also fired with `isPreview() == true` whenever the craft button is drawn,
+  and the button shows the outcome (`+50% Ironhand Smithy`, `1.5 → 1 or 2`, adjusted chances). The button
+  is redrawn often, so **listeners must have no side effects in a preview**: no charging, counting or
+  messaging; just add the same modifiers or cancel. Do those things on the real craft or in
+  `CraftFinishedEvent`.
+- `YieldSource.label()` is MiniMessage shown to players; an empty label shows no line.
 
 ## Commands
 

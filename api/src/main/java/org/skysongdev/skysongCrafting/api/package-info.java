@@ -2,6 +2,8 @@
  * SkysongCrafting's public API. Start at {@link org.skysongdev.skysongCrafting.api.SkysongCraftingApi#get()}
  * to read placed workstations, recipes and recipe tags, and listen to
  * {@link org.skysongdev.skysongCrafting.api.CraftFinishedEvent},
+ * {@link org.skysongdev.skysongCrafting.api.CraftYieldEvent},
+ * {@link org.skysongdev.skysongCrafting.api.CraftRollEvent},
  * {@link org.skysongdev.skysongCrafting.api.RecipesReloadEvent},
  * {@link org.skysongdev.skysongCrafting.api.WorkstationCreateEvent},
  * {@link org.skysongdev.skysongCrafting.api.WorkstationRemoveEvent} and

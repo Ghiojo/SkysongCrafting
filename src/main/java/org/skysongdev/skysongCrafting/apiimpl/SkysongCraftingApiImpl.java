@@ -9,7 +9,7 @@ import org.skysongdev.skysongCrafting.api.Workstations;
 /** SkysongCrafting's side of {@link SkysongCraftingApi}, registered with the services manager on enable. */
 public final class SkysongCraftingApiImpl implements SkysongCraftingApi {
     /** Raise the minor version when the api module gains something, the major when something changes or goes. */
-    public static final String API_VERSION = "1.1.0";
+    public static final String API_VERSION = "1.2.0";
 
     private final Workstations workstations;
     private final Recipes recipes;
