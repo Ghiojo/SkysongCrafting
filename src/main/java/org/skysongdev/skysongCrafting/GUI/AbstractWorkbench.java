@@ -285,14 +285,14 @@ public abstract class AbstractWorkbench implements InventoryHolder {
         for(int slot : inputSlotReferences){
             ItemStack item = inventory.getItem(slot);
             if(item != null && item.getType() != org.bukkit.Material.AIR){
-                player.getInventory().addItem(item);
+                giveOrDrop(player, item);
             }
             inventory.clear(slot);
         }
         for(int slot : outputSlotReferences){
             ItemStack item = inventory.getItem(slot);
             if(item != null && item.getType() != org.bukkit.Material.AIR){
-                player.getInventory().addItem(item);
+                giveOrDrop(player, item);
             }
             inventory.clear(slot);
         }
