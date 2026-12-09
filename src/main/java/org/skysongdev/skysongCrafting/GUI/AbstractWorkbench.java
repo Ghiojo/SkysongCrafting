@@ -12,16 +12,21 @@ import org.bukkit.inventory.meta.ItemMeta;
 import org.jetbrains.annotations.NotNull;
 import org.skysongdev.skysongCrafting.SkysongCrafting;
 import org.skysongdev.skysongCrafting.api.CraftFinishedEvent;
+import org.skysongdev.skysongCrafting.api.CraftRollEvent;
 import org.skysongdev.skysongCrafting.api.CraftYieldEvent;
+import org.skysongdev.skysongCrafting.api.RollModifier;
+import org.skysongdev.skysongCrafting.api.WorkstationInfo;
 import org.skysongdev.skysongCrafting.api.RecipeInfo;
 import org.skysongdev.skysongCrafting.api.YieldOutcome;
 import org.skysongdev.skysongCrafting.api.YieldResult;
 import org.skysongdev.skysongCrafting.data.MarkedItem;
 import org.skysongdev.skysongCrafting.data.item.ResultItem;
 import org.skysongdev.skysongCrafting.data.output.OutputException;
+import org.skysongdev.skysongCrafting.data.output.RandomOutput;
 import org.skysongdev.skysongCrafting.data.recipe.RecipeInstance;
 import org.skysongdev.skysongCrafting.data.recipe.SkillRequirement;
 import org.skysongdev.skysongCrafting.data.workstations.WorkstationReference;
+import org.skysongdev.skysongCrafting.data.yield.RollCalculator;
 import org.skysongdev.skysongCrafting.data.yield.YieldCalculator;
 import org.skysongdev.skysongCrafting.data.yield.YieldSettings;
 import org.skysongdev.skysongCrafting.events.CraftingEvent;
@@ -30,6 +35,8 @@ import org.skysongdev.skysongCrafting.utils.SkysongApis;
 import net.kyori.adventure.text.minimessage.MiniMessage;
 
 import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
@@ -167,10 +174,20 @@ public abstract class AbstractWorkbench implements InventoryHolder {
         }
 
         ArrayList<MarkedItem> markedItems = recipe.collectMarkedItems(inputSlotReferences, inventory);
+        RecipeInfo recipeInfo = recipe.toInfo();
+        WorkstationInfo workstationInfo = reference == null ? null : reference.toInfo();
 
         List<ResultItem> produced;
+        List<RollModifier> rollChanges = List.of();
         try {
-            produced = recipe.getResults().getOutput(markedItems);
+            if(recipe.getResults() instanceof RandomOutput random){
+                // Other plugins may change the chances and the number of rolls before anything is rolled.
+                RollCalculator.Plan plan = rollPlan(player, workstationInfo, recipe, random, false);
+                rollChanges = plan.applied();
+                produced = random.roll(plan);
+            } else {
+                produced = recipe.getResults().getOutput(markedItems);
+            }
         } catch (OutputException e) {
             player.sendMessage(SkysongCrafting.GetMM().deserialize(PLUGIN_TAG + "<red>Could not craft: <gray>" + e.getMessage()));
             SkysongCrafting.Instance().getLogger().warning("Craft refused for " + player.getName() + " (recipe '" + recipe.getId() + "'): " + e.getMessage());
@@ -183,8 +200,7 @@ public abstract class AbstractWorkbench implements InventoryHolder {
         }
 
         // Other plugins may change the amounts (or refuse the craft) before anything is used.
-        RecipeInfo recipeInfo = recipe.toInfo();
-        CraftYieldEvent yieldEvent = new CraftYieldEvent(player, reference == null ? null : reference.toInfo(), recipeInfo,
+        CraftYieldEvent yieldEvent = new CraftYieldEvent(player, workstationInfo, recipeInfo,
                 false, recipe.isYieldLocked(), yieldResults(produced));
         Bukkit.getPluginManager().callEvent(yieldEvent);
         if(yieldEvent.isCancelled()){
@@ -244,7 +260,7 @@ public abstract class AbstractWorkbench implements InventoryHolder {
         }
 
         if(reference != null){
-            Bukkit.getPluginManager().callEvent(new CraftFinishedEvent(player, reference.toInfo(), recipeInfo, madeResults, ingredients, outcomes));
+            Bukkit.getPluginManager().callEvent(new CraftFinishedEvent(player, reference.toInfo(), recipeInfo, madeResults, ingredients, outcomes, rollChanges));
         }
 
         String soundName = recipe.getCraftingSound();
@@ -263,6 +279,22 @@ public abstract class AbstractWorkbench implements InventoryHolder {
         }
 
         CheckForRecipes(player);
+    }
+
+    /** Recipes already warned about for a roll whose weights all ended up 0, so the log says it once per recipe. */
+    private static final Set<String> WARNED_ZERO_WEIGHTS = new HashSet<>();
+
+    /** Fires {@link CraftRollEvent} for a random output and combines what its listeners asked for. */
+    protected static RollCalculator.Plan rollPlan(Player player, WorkstationInfo workstation, RecipeInstance recipe,
+                                                  RandomOutput output, boolean preview){
+        CraftRollEvent event = new CraftRollEvent(player, workstation, recipe.toInfo(), preview, output.rollEntries(), output.baseRolls());
+        Bukkit.getPluginManager().callEvent(event);
+        RollCalculator.Plan plan = RollCalculator.plan(event.getEntries(), event.getBaseRolls(), event.getModifiers());
+        if(plan.fellBack() && WARNED_ZERO_WEIGHTS.add(recipe.getId())){
+            SkysongCrafting.Instance().getLogger().warning("Recipe '" + recipe.getId() + "': roll modifiers set every entry's weight to 0;"
+                    + " using the base chances instead. (Logged once per recipe.)");
+        }
+        return plan;
     }
 
     /** The results as {@link CraftYieldEvent} shows them, in the same order. */
