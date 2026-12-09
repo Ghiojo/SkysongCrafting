@@ -19,39 +19,37 @@ import org.skysongdev.skysongstats.api.Skills;
 import java.io.File;
 import java.nio.file.Path;
 import java.util.*;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 import static org.skysongdev.skysongCrafting.utils.Constants.*;
 import static org.skysongdev.skysongCrafting.utils.Utils.Instance;
 
 public class YamlParsingUtils {
-    private static final Pattern AMOUNT_SUFFIX = Pattern.compile("([\\*])([0-9]+)");
-
-    public static OutputInstance parseOutputInstance(File file, OutputType type){
+    /**
+     * Reads an output file.
+     *
+     * @param catalog the load in progress: gives the tag groups for output tags and collects the tags seen
+     * @return the output, or {@code null} (after a warning) when it can't be used
+     */
+    public static OutputInstance parseOutputInstance(File file, OutputType type, RecipeCatalog.Builder catalog){
         YamlConfiguration yaml = YamlConfiguration.loadConfiguration(file);
         ArrayList<String> outputItems = new ArrayList<>(yaml.getStringList("output_items"));
         ArrayList<String> outputStrings = new ArrayList<>(yaml.getStringList("output_strings"));
 
         // output_items are SkysongItems saved items (the ids /si loaditem takes), optionally with *N.
         Set<String> savedItems = SkysongApis.items().templates().ids();
-        ArrayList<TemplateItem> itemStacks = new ArrayList<>();
-        for(String entry : outputItems){
-            if(entry == null || entry.isEmpty()) continue;
-            String itemID = entry;
-            int number = 1;
-            Matcher matcher = AMOUNT_SUFFIX.matcher(itemID);
-            if(matcher.find()){
-                number = Integer.parseInt(matcher.group(2));
-                itemID = itemID.replace(matcher.group(0), "");
+        ArrayList<TemplateItem> itemStacks = new ArrayList<>(OutputEntryParser.entries(outputItems, savedItems, file.getName(),
+                SkysongCrafting.Instance().getLogger()::warning));
+        if(type == OutputType.COMPOSITE){
+            if(yaml.contains("output_tags")){
+                SkysongCrafting.Instance().getLogger().warning("Output " + file.getName() + ": composite outputs have no entries, so 'output_tags' is ignored.");
             }
-            itemID = itemID.trim();
-            if(!savedItems.contains(itemID)){
-                SkysongCrafting.Instance().getLogger().warning("Output " + file.getName() + ": SkysongItems has no saved item named '" + itemID
-                        + "' (save it with /si saveitem). Item skipped.");
-                continue;
-            }
-            itemStacks.add(new TemplateItem(itemID, number));
+        } else {
+            // output_tags runs parallel to output_items as written, like chances.
+            List<TemplateItem> tagged = OutputEntryParser.withOutputTags(yaml.get("output_tags"), outputItems.size(), itemStacks,
+                    catalog.tagIndex(), file.getName(), SkysongCrafting.Instance().getLogger()::warning);
+            if(tagged == null) return null;
+            itemStacks = new ArrayList<>(tagged);
+            for(TemplateItem entry : itemStacks) catalog.noteTags(entry.outputTags());
         }
 
         switch (type){
@@ -59,7 +57,11 @@ public class YamlParsingUtils {
                 return new BasicOutput(itemStacks, outputStrings);
             }
             case RANDOM -> {
-                ArrayList<Float> chances = new ArrayList<>(yaml.getFloatList("chances"));
+                // chances runs parallel to output_items as written; a skipped item must not shift the rest.
+                List<Float> aligned = OutputEntryParser.alignedChances(yaml.getFloatList("chances"), outputItems.size(), itemStacks,
+                        file.getName(), SkysongCrafting.Instance().getLogger()::warning);
+                if(aligned == null) return null;
+                ArrayList<Float> chances = new ArrayList<>(aligned);
                 int lowerBoundOfRolls = yaml.getInt("rolls_lower_bound", 1);
                 int upperBoundOfRolls = yaml.getInt("rolls_upper_bound", 1);
                 return new RandomOutput(itemStacks, outputStrings, chances, lowerBoundOfRolls, upperBoundOfRolls);
@@ -110,7 +112,7 @@ public class YamlParsingUtils {
         List<SkillRequirement> skillRequirements = readSkillRequirements(file, yaml);
         if(skillRequirements == null) return; // invalid skill or level; already warned
 
-        OutputInstance output = loadOutput(file, yaml);
+        OutputInstance output = loadOutput(file, yaml, catalog);
         if(output == null) return; // already warned
 
         String tableType = yaml.getString("table_type", "NONE");
@@ -183,7 +185,7 @@ public class YamlParsingUtils {
     }
 
     /** Resolves and parses the recipe's {@code output: "type:file"}; {@code null} (after a warning) if it cannot be used. */
-    private static OutputInstance loadOutput(File file, YamlConfiguration yaml){
+    private static OutputInstance loadOutput(File file, YamlConfiguration yaml, RecipeCatalog.Builder catalog){
         String[] outputString = yaml.getString("output", "NONE").split(":");
         if(outputString.length < 2 || outputString[0].isEmpty() || outputString[1].isEmpty()){
             SkysongCrafting.Instance().getLogger().warning("Recipe " + file.getName() + " does not have an output string!");
@@ -201,7 +203,7 @@ public class YamlParsingUtils {
             SkysongCrafting.Instance().getLogger().warning("Recipe " + file.getName() + " references output '" + outputString[0] + ":" + outputString[1] + "' but no such file exists. Recipe not loaded.");
             return null;
         }
-        OutputInstance output = parseOutputInstance(outputFile, outputType);
+        OutputInstance output = parseOutputInstance(outputFile, outputType, catalog);
         if(output == null){
             SkysongCrafting.Instance().getLogger().warning("Recipe " + file.getName() + " not loaded because its output '" + outputFile.getName() + "' failed to load (see warnings above).");
             return null;

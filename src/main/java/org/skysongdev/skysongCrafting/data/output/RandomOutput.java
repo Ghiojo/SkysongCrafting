@@ -7,6 +7,7 @@ import org.skysongdev.skysongCrafting.data.item.TemplateItem;
 import java.util.ArrayList;
 
 public class RandomOutput extends OutputInstance{
+    /** One chance per loaded entry, in the same order as {@link #getOutputItems()}. */
     private ArrayList<Float> chances;
     private int lowerBoundOfRolls;
     private int upperBoundOfRolls;
@@ -45,9 +46,14 @@ public class RandomOutput extends OutputInstance{
 
     @Override
     public ArrayList<String> getOutputStrings() {
+        // output_strings runs parallel to output_items as written: string i belongs to the entry with file index i.
         ArrayList<String> finalOutput = new ArrayList<String>();
         for(int i = 0; i < outputStrings.size(); i++){
-            finalOutput.add("<gray>" + chances.get(i)*100 + "% chance of " + outputStrings.get(i));
+            Float chance = null;
+            for(int j = 0; j < outputItems.size(); j++){
+                if(outputItems.get(j).entryIndex() == i) chance = chances.get(j);
+            }
+            finalOutput.add(chance == null ? outputStrings.get(i) : "<gray>" + chance*100 + "% chance of " + outputStrings.get(i));
         }
         return finalOutput;
     }
