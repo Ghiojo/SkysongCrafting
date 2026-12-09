@@ -14,7 +14,10 @@ import org.skysongdev.skysongCrafting.SkysongCrafting;
 import org.skysongdev.skysongCrafting.api.CraftFinishedEvent;
 import org.skysongdev.skysongCrafting.api.CraftRollEvent;
 import org.skysongdev.skysongCrafting.api.CraftYieldEvent;
+import org.skysongdev.skysongCrafting.api.RollEntry;
 import org.skysongdev.skysongCrafting.api.RollModifier;
+import org.skysongdev.skysongCrafting.api.RollRange;
+import org.skysongdev.skysongCrafting.api.YieldModifier;
 import org.skysongdev.skysongCrafting.api.WorkstationInfo;
 import org.skysongdev.skysongCrafting.api.RecipeInfo;
 import org.skysongdev.skysongCrafting.api.YieldOutcome;
@@ -22,7 +25,11 @@ import org.skysongdev.skysongCrafting.api.YieldResult;
 import org.skysongdev.skysongCrafting.data.MarkedItem;
 import org.skysongdev.skysongCrafting.data.item.ResultItem;
 import org.skysongdev.skysongCrafting.data.output.OutputException;
+import org.skysongdev.skysongCrafting.data.output.OutputInstance;
+import org.skysongdev.skysongCrafting.data.output.OutputType;
 import org.skysongdev.skysongCrafting.data.output.RandomOutput;
+import org.skysongdev.skysongCrafting.data.item.TemplateItem;
+import org.skysongdev.skysongCrafting.data.yield.PreviewText;
 import org.skysongdev.skysongCrafting.data.recipe.RecipeInstance;
 import org.skysongdev.skysongCrafting.data.recipe.SkillRequirement;
 import org.skysongdev.skysongCrafting.data.workstations.WorkstationReference;
@@ -135,7 +142,108 @@ public abstract class AbstractWorkbench implements InventoryHolder {
             inventory.setItem(craftingButtonLocation, GUIUtils.Instance().GUI_CRAFT_WRONG_WORKBENCH_BUTTON);
             return;
         }
-        inventory.setItem(craftingButtonLocation, foundRecipes.get(recipeIndex).getDisplayItem());
+        inventory.setItem(craftingButtonLocation, previewButton(player, foundRecipes.get(recipeIndex)));
+    }
+
+    /**
+     * The craft button with what other plugins would change, from {@link CraftRollEvent} and {@link CraftYieldEvent}
+     * fired as previews. Unchanged when nothing applies; the refusal button with the cancel message when the yield
+     * event is cancelled. The GUI is shared, so the button shows the preview of the player who last updated it.
+     */
+    private ItemStack previewButton(Player player, RecipeInstance recipe){
+        try {
+            return buildPreviewButton(player, recipe);
+        } catch (RuntimeException e) {
+            // A broken preview must never stop the button from being drawn.
+            SkysongCrafting.Instance().getLogger().warning("Craft button preview failed for recipe '" + recipe.getId() + "': " + e);
+            return recipe.getDisplayItem();
+        }
+    }
+
+    private ItemStack buildPreviewButton(Player player, RecipeInstance recipe){
+        MiniMessage mm = SkysongCrafting.GetMM();
+        WorkstationInfo workstationInfo = reference == null ? null : reference.toInfo();
+        OutputInstance output = recipe.getResults();
+
+        RollCalculator.Plan plan = null;
+        List<RollEntry> rollEntries = List.of();
+        if(output instanceof RandomOutput random){
+            rollEntries = random.rollEntries();
+            plan = rollPlan(player, workstationInfo, recipe, random, true);
+        }
+
+        // Nothing is rolled or run in a preview: one result per entry (per roll for random outputs); composite none.
+        List<YieldResult> results = new ArrayList<>();
+        if(output.getOutputType() != OutputType.COMPOSITE){
+            for(TemplateItem entry : output.getOutputItems()){
+                SkysongApis.items().templates().create(entry.templateId()).ifPresent(item ->
+                        results.add(new YieldResult(item, entry.amount(), entry.outputTags(), entry.entryIndex())));
+            }
+        }
+        CraftYieldEvent yieldEvent = new CraftYieldEvent(player, workstationInfo, recipe.toInfo(), true, recipe.isYieldLocked(), results);
+        Bukkit.getPluginManager().callEvent(yieldEvent);
+
+        if(yieldEvent.isCancelled()){
+            ItemStack refused = new ItemStack(GUIUtils.Instance().GUI_CRAFT_CONDITIONS_NOT_MET_BUTTON);
+            ItemMeta meta = refused.getItemMeta();
+            Component reason = yieldEvent.getCancelMessage().orElse(mm.deserialize("<yellow>This craft is refused right now."));
+            meta.lore(List.of(reason.colorIfAbsent(net.kyori.adventure.text.format.NamedTextColor.YELLOW)
+                    .decorationIfAbsent(TextDecoration.ITALIC, TextDecoration.State.FALSE)));
+            refused.setItemMeta(meta);
+            return refused;
+        }
+
+        List<Component> lines = new ArrayList<>();
+        java.util.Map<String, List<String>> bySource = new java.util.LinkedHashMap<>();
+        YieldSettings settings = YieldSettings.current();
+        for(YieldResult result : yieldEvent.getResults()){
+            List<YieldModifier> applied = YieldCalculator.applicable(result, yieldEvent.getModifiers(), yieldEvent.isLocked());
+            if(applied.isEmpty()) continue;
+            String amount = PreviewText.amount(result.baseAmount(), YieldCalculator.exact(result.baseAmount(), applied), settings);
+            lines.add(mm.deserialize("<gray>").append(result.item().effectiveName())
+                    .append(mm.deserialize("<gray>: " + result.baseAmount() + " → <green>" + amount + (plan != null ? " <gray>per roll" : ""))));
+            for(YieldModifier modifier : applied){
+                List<String> values = bySource.computeIfAbsent(modifier.source().label(), k -> new ArrayList<>());
+                String value = PreviewText.value(modifier);
+                if(!values.contains(value)) values.add(value);
+            }
+        }
+        if(plan != null && !plan.applied().isEmpty()){
+            List<Double> base = RollCalculator.base(rollEntries, ((RandomOutput) output).baseRolls()).chances();
+            for(int i = 0; i < rollEntries.size(); i++){
+                double before = base.get(i);
+                double after = plan.chances().get(i);
+                if(Math.abs(before - after) < 1e-9) continue;
+                lines.add(mm.deserialize("<gray>" + mm.escapeTags(rollEntries.get(i).templateId()) + " chance: "
+                        + PreviewText.percent(before) + " → <green>" + PreviewText.percent(after)));
+            }
+            RollRange baseRolls = ((RandomOutput) output).baseRolls();
+            if(!baseRolls.equals(plan.rolls())){
+                lines.add(mm.deserialize("<gray>Rolls: " + baseRolls.min() + "-" + baseRolls.max() + " → <green>"
+                        + plan.rolls().min() + "-" + plan.rolls().max()));
+            }
+            for(RollModifier modifier : plan.applied()){
+                List<String> values = bySource.computeIfAbsent(modifier.source().label(), k -> new ArrayList<>());
+                String value = PreviewText.value(modifier);
+                if(!values.contains(value)) values.add(value);
+            }
+        }
+        if(lines.isEmpty() && bySource.isEmpty()) return recipe.getDisplayItem();
+
+        ItemStack button = recipe.getDisplayItem().clone();
+        ItemMeta meta = button.getItemMeta();
+        List<Component> lore = new ArrayList<>(meta.lore() == null ? List.of() : meta.lore());
+        lore.addAll(lines);
+        for(java.util.Map.Entry<String, List<String>> source : bySource.entrySet()){
+            if(source.getKey().isBlank()) continue;
+            // The label is the listener's own MiniMessage.
+            lore.add(mm.deserialize("<gold>" + String.join(", ", source.getValue()) + " </gold>").append(mm.deserialize(source.getKey())));
+        }
+        List<Component> plain = new ArrayList<>();
+        for(Component line : lore) plain.add(line.decorationIfAbsent(TextDecoration.ITALIC, TextDecoration.State.FALSE));
+        meta.lore(plain);
+        button.setItemMeta(meta);
+        return button;
     }
 
     public boolean ScanAndUpdateInputSlot(){
