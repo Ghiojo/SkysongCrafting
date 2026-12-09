@@ -11,6 +11,13 @@ output_strings:
   - "string1"
   - "string2"
 
+# Optional output tags: one list per output_items entry, in the same order ([] for none).
+# Labels for other plugins, e.g. to change how much of an entry a craft makes or how often it rolls.
+# Same syntax and groups as recipe tags (recipe_tags.yml). A list of the wrong length refuses the output.
+output_tags:
+  - [nails]
+  - [undesirable]
+
 # Ensure this adds up to 1.0 and should have the same amount of entries as output_items.
 # This is the chance that each corresponding item in output_items will be chosen.
 chances:

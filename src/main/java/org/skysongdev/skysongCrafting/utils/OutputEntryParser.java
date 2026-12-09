@@ -1,8 +1,10 @@
 package org.skysongdev.skysongCrafting.utils;
 
 import org.skysongdev.skysongCrafting.data.item.TemplateItem;
+import org.skysongdev.skysongCrafting.data.tags.RecipeTagIndex;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
 import java.util.Set;
 import java.util.function.Consumer;
@@ -65,5 +67,38 @@ public final class OutputEntryParser {
         List<Float> aligned = new ArrayList<>();
         for (TemplateItem entry : entries) aligned.add(chances.get(entry.entryIndex()));
         return aligned;
+    }
+
+    /**
+     * Reads {@code output_tags}: a list parallel to {@code output_items} as written, one list of tags per
+     * entry ({@code []} for none). Gives each loaded entry its tags, expanded with every group above them.
+     * Invalid tags are warned about and skipped. Returns {@code null} (after a warning) when the list's
+     * length differs from {@code output_items}, so the output is refused.
+     *
+     * @param raw         the {@code output_tags} value as YAML loaded it; null when the key is absent
+     * @param fileEntries how many entries {@code output_items} has in the file
+     * @param tagIndex    the groups from recipe_tags.yml
+     * @return the entries with their tags (unchanged when the key is absent), or null
+     */
+    public static List<TemplateItem> withOutputTags(Object raw, int fileEntries, List<TemplateItem> entries, RecipeTagIndex tagIndex,
+                                                    String fileName, Consumer<String> warn) {
+        if (raw == null) return entries;
+        if (!(raw instanceof List<?> perEntry)) {
+            warn.accept("Output " + fileName + ": 'output_tags' must be a list with one list of tags per output_items entry, like [[nails], []]. Output not loaded.");
+            return null;
+        }
+        if (perEntry.size() != fileEntries) {
+            warn.accept("Output " + fileName + ": 'output_tags' has " + perEntry.size() + " entries but 'output_items' has "
+                    + fileEntries + "; they must match one to one (use [] for an entry without tags). Output not loaded.");
+            return null;
+        }
+        List<TemplateItem> tagged = new ArrayList<>();
+        for (TemplateItem entry : entries) {
+            Object own = perEntry.get(entry.entryIndex());
+            Collection<String> ownTags = RecipeTagIndex.parseTagList(own, "Output " + fileName + ", output_tags entry "
+                    + (entry.entryIndex() + 1), warn);
+            tagged.add(entry.withOutputTags(tagIndex.expand(ownTags)));
+        }
+        return tagged;
     }
 }

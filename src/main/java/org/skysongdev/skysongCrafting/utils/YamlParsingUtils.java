@@ -24,7 +24,13 @@ import static org.skysongdev.skysongCrafting.utils.Constants.*;
 import static org.skysongdev.skysongCrafting.utils.Utils.Instance;
 
 public class YamlParsingUtils {
-    public static OutputInstance parseOutputInstance(File file, OutputType type){
+    /**
+     * Reads an output file.
+     *
+     * @param catalog the load in progress: gives the tag groups for output tags and collects the tags seen
+     * @return the output, or {@code null} (after a warning) when it can't be used
+     */
+    public static OutputInstance parseOutputInstance(File file, OutputType type, RecipeCatalog.Builder catalog){
         YamlConfiguration yaml = YamlConfiguration.loadConfiguration(file);
         ArrayList<String> outputItems = new ArrayList<>(yaml.getStringList("output_items"));
         ArrayList<String> outputStrings = new ArrayList<>(yaml.getStringList("output_strings"));
@@ -33,6 +39,18 @@ public class YamlParsingUtils {
         Set<String> savedItems = SkysongApis.items().templates().ids();
         ArrayList<TemplateItem> itemStacks = new ArrayList<>(OutputEntryParser.entries(outputItems, savedItems, file.getName(),
                 SkysongCrafting.Instance().getLogger()::warning));
+        if(type == OutputType.COMPOSITE){
+            if(yaml.contains("output_tags")){
+                SkysongCrafting.Instance().getLogger().warning("Output " + file.getName() + ": composite outputs have no entries, so 'output_tags' is ignored.");
+            }
+        } else {
+            // output_tags runs parallel to output_items as written, like chances.
+            List<TemplateItem> tagged = OutputEntryParser.withOutputTags(yaml.get("output_tags"), outputItems.size(), itemStacks,
+                    catalog.tagIndex(), file.getName(), SkysongCrafting.Instance().getLogger()::warning);
+            if(tagged == null) return null;
+            itemStacks = new ArrayList<>(tagged);
+            for(TemplateItem entry : itemStacks) catalog.noteTags(entry.outputTags());
+        }
 
         switch (type){
             case BASIC -> {
@@ -94,7 +112,7 @@ public class YamlParsingUtils {
         List<SkillRequirement> skillRequirements = readSkillRequirements(file, yaml);
         if(skillRequirements == null) return; // invalid skill or level; already warned
 
-        OutputInstance output = loadOutput(file, yaml);
+        OutputInstance output = loadOutput(file, yaml, catalog);
         if(output == null) return; // already warned
 
         String tableType = yaml.getString("table_type", "NONE");
@@ -167,7 +185,7 @@ public class YamlParsingUtils {
     }
 
     /** Resolves and parses the recipe's {@code output: "type:file"}; {@code null} (after a warning) if it cannot be used. */
-    private static OutputInstance loadOutput(File file, YamlConfiguration yaml){
+    private static OutputInstance loadOutput(File file, YamlConfiguration yaml, RecipeCatalog.Builder catalog){
         String[] outputString = yaml.getString("output", "NONE").split(":");
         if(outputString.length < 2 || outputString[0].isEmpty() || outputString[1].isEmpty()){
             SkysongCrafting.Instance().getLogger().warning("Recipe " + file.getName() + " does not have an output string!");
@@ -185,7 +203,7 @@ public class YamlParsingUtils {
             SkysongCrafting.Instance().getLogger().warning("Recipe " + file.getName() + " references output '" + outputString[0] + ":" + outputString[1] + "' but no such file exists. Recipe not loaded.");
             return null;
         }
-        OutputInstance output = parseOutputInstance(outputFile, outputType);
+        OutputInstance output = parseOutputInstance(outputFile, outputType, catalog);
         if(output == null){
             SkysongCrafting.Instance().getLogger().warning("Recipe " + file.getName() + " not loaded because its output '" + outputFile.getName() + "' failed to load (see warnings above).");
             return null;
