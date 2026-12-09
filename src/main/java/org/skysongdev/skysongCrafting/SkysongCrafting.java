@@ -15,6 +15,8 @@ import org.skysongdev.skysongCrafting.commands.SkysongCraftingCommand;
 import org.skysongdev.skysongCrafting.data.database.Database;
 import org.skysongdev.skysongCrafting.data.tags.RecipeCatalog;
 import org.skysongdev.skysongCrafting.data.tags.RecipeTagIndex;
+import org.skysongdev.skysongCrafting.data.yield.YieldSettings;
+import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.skysongdev.skysongCrafting.data.workstations.WorkstationService;
@@ -117,6 +119,7 @@ public final class SkysongCrafting extends JavaPlugin {
     }
 
     public void InitializeFiles(){
+        loadYieldSettings();
         YamlParsingUtils.InstanceTags();
         YamlParsingUtils.initializeWorkbenches();
         initializeRecipes();
@@ -139,6 +142,14 @@ public final class SkysongCrafting extends JavaPlugin {
             loadRecipeFileSafely(file, catalog);
         }
         RecipeCatalog.publish(catalog.build());
+    }
+
+    /** Reads config.yml's yield section again; missing keys use the defaults, so older config files work unchanged. */
+    private void loadYieldSettings(){
+        reloadConfig();
+        FileConfiguration config = getConfig();
+        YieldSettings.setCurrent(YieldSettings.parse(config.get("yield.rounding"), config.get("yield.min_amount"),
+                config.get("yield.max_multiplier"), getLogger()::warning));
     }
 
     /** Reads the optional recipe_tags.yml; no file means no groups and no tags by recipe id. */

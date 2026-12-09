@@ -13,6 +13,7 @@ import org.skysongdev.skysongCrafting.data.output.*;
 import org.skysongdev.skysongCrafting.data.recipe.*;
 import org.skysongdev.skysongCrafting.data.tags.RecipeCatalog;
 import org.skysongdev.skysongCrafting.data.tags.RecipeTagIndex;
+import org.skysongdev.skysongCrafting.data.yield.YieldMode;
 import org.skysongdev.skysongCrafting.data.workstations.Workstation;
 import org.skysongdev.skysongstats.api.Skills;
 
@@ -141,7 +142,12 @@ public class YamlParsingUtils {
                 return;
         }
         if(registered.isEmpty()) return;
-        for(RecipeInstance recipe : registered) recipe.setInfo(info);
+        boolean yieldLocked = YieldMode.parseLocked(yaml.get("yield"), output.getOutputType(), file.getName(),
+                SkysongCrafting.Instance().getLogger()::warning);
+        for(RecipeInstance recipe : registered){
+            recipe.setInfo(info);
+            recipe.setYieldLocked(yieldLocked);
+        }
         catalog.add(info, SkysongCrafting.Instance().getLogger()::warning);
     }
 

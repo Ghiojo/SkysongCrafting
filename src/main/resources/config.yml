@@ -7,3 +7,13 @@ database:
 
 # SkysongItems tag whose value identifies an ingredient in recipe patterns.
 crafting_key: "material_id"
+
+# Safety rules for plugins that change how much a craft makes (CraftYieldEvent).
+# A result no plugin changes always gives exactly what the recipe says.
+yield:
+  # How a modified amount with a fraction becomes whole: chance (2.5 -> 2 or 3, 50/50), down, up or nearest.
+  rounding: chance
+  # A modified result never goes below this (0 lets it disappear).
+  min_amount: 1
+  # A modified result never goes above the recipe's amount times this.
+  max_multiplier: 4
