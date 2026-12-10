@@ -18,7 +18,8 @@ import java.util.Set;
  * </pre>
  * The item is rebuilt by SkysongItems from the data it stores ({@link ItemTemplates#rebuild}), so
  * only SkysongItems data (name, lore, model, traits, registered tags, custom model data, and the
- * plugins' lore lines a {@code lore} step stores) is kept; the lore is drawn here.
+ * plugins' lore lines a {@code lore} step stores, and since SkysongItems 1.5 the saved vanilla
+ * components and CraftEngine furniture id) is kept; the lore is drawn here.
  */
 public class SaveStep extends OutputStep {
     private static final Set<Material> UNSUPPORTED = Set.of(

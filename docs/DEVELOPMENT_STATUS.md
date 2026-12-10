@@ -239,6 +239,18 @@ Checks: whole plugin compiled against hand-written Bukkit stubs and the SkysongI
 `YieldSettingsTest`, `RollCalculatorTest`, `PreviewTextTest`, `CraftYieldEventTest`, `CraftRollEventTest`).
 Known limit: the workstation GUI is shared, so the button preview is the one of whoever last updated it.
 
+## Milestone 10 — SkysongItems 1.5.3 (API 1.26.0) compatibility (2026-12-10; awaiting owner build and test)
+
+Branch: `feature/skysongitems-1.5.3-compat`.
+
+- Built against SkysongItems 1.5.3 (API 1.26.0). Its API only added things since 1.4.0 (`ItemAccess.components()`
+  / `ItemComponents`, `ItemComponentChangeEvent`, `ItemTemplate.components()` / `furnitureId()`,
+  `ItemTemplates.save(...)`, `ItemTraits.isHidden` / `listEntry`, trait list display options), so no
+  SkysongCrafting code had to change.
+- `save`'s rebuild now keeps the vanilla components saved with the item and its CraftEngine furniture id
+  (SkysongItems behaviour); docs updated. A composite step that edits components is not added (not asked).
+- Checks: real `./gradlew clean build` (Paper API and JitPack reachable).
+
 ## Later / optional
 - Shapeless conditional recipes already covered (conditions work on any recipe type).
 - Composite steps for name editing, if wanted (lore lines: `lore` step, milestone 8).
