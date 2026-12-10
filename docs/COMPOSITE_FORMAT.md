@@ -276,7 +276,9 @@ Examples: `marked:1;tag:dye_color`, `pivot;cmd:colors` (the next free colour slo
 ## Limits
 
 - The saved item is rebuilt by SkysongItems from the data it stores. Only SkysongItems data
-  survives (name, lore, model, traits, registered tags, custom model data, plugins' lore lines).
+  survives (name, lore, model, traits, registered tags, custom model data, plugins' lore lines,
+  and since SkysongItems 1.5 the vanilla components saved with the item and its CraftEngine
+  furniture id).
 - Steps edit the pivot through SkysongItems' detached API: no lore redraw and no change events
   while the template runs (`save` draws the lore once). `trait` only sets a trait's value tags
   given in `value_tags`.
