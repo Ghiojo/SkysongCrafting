@@ -22,6 +22,12 @@ import java.util.List;
  * </pre>
  * {@code index} and every value may be a placeholder, e.g. {@code index: "marked:0;tag:layer_count"}.
  * Colours accept {@code R,G,B}, {@code #RRGGBB} or an RGB integer (what colour tags store).
+ * <p>
+ * Indexes start at 0. An item without custom model data, or with a list shorter than the index,
+ * is not an error: the list is created and padded up to the index with {@link #padValue} entries
+ * ({@code 0} for floats, {@code ""} for strings, {@code false} for booleans, black for colours),
+ * the same fillers SkysongItems' {@code /si cmd set} uses. Removing an entry that isn't there
+ * leaves the list as it is.
  */
 public class CMDStep extends OutputStep {
     public enum CmdType { FLOAT, STRING, BOOLEAN, COLOR }
@@ -48,12 +54,14 @@ public class CMDStep extends OutputStep {
     public StepData execute(StepData stepData) throws OutputException {
         ItemStack item = requirePivot(stepData);
         ItemMeta meta = item.getItemMeta();
+        // Paper hands back an empty component when the item has none, so a missing CMD is an empty list.
         CustomModelDataComponent cmd = meta.getCustomModelDataComponent();
+        Integer i = index == null ? null : PlaceholderParser.resolveInt(index, stepData, "index");
 
         switch (cmdType) {
             case FLOAT: {
                 List<Float> list = new ArrayList<>(cmd.getFloats());
-                apply(list, stepData, () -> {
+                edit(list, operation, i, padValue(cmdType, Float.class), () -> {
                     float sum = 0;
                     for (String v : requireValues()) sum += PlaceholderParser.resolveFloat(v, stepData, "float value");
                     return sum;
@@ -63,19 +71,22 @@ public class CMDStep extends OutputStep {
             }
             case STRING: {
                 List<String> list = new ArrayList<>(cmd.getStrings());
-                apply(list, stepData, () -> PlaceholderParser.resolve(requireValues().get(0), stepData));
+                edit(list, operation, i, padValue(cmdType, String.class),
+                        () -> PlaceholderParser.resolve(requireValues().get(0), stepData));
                 cmd.setStrings(list);
                 break;
             }
             case BOOLEAN: {
                 List<Boolean> list = new ArrayList<>(cmd.getFlags());
-                apply(list, stepData, () -> PlaceholderParser.resolveBoolean(requireValues().get(0), stepData, "boolean value"));
+                edit(list, operation, i, padValue(cmdType, Boolean.class),
+                        () -> PlaceholderParser.resolveBoolean(requireValues().get(0), stepData, "boolean value"));
                 cmd.setFlags(list);
                 break;
             }
             case COLOR: {
                 List<Color> list = new ArrayList<>(cmd.getColors());
-                apply(list, stepData, () -> PlaceholderParser.resolveColor(requireValues().get(0), stepData, "color value"));
+                edit(list, operation, i, padValue(cmdType, Color.class),
+                        () -> PlaceholderParser.resolveColor(requireValues().get(0), stepData, "color value"));
                 cmd.setColors(list);
                 break;
             }
@@ -87,45 +98,65 @@ public class CMDStep extends OutputStep {
         return stepData;
     }
 
-    private interface ValueSupplier<T> {
+    /** Produces the value a {@code set} or {@code add} writes; only called when one is needed. */
+    public interface ValueSupplier<T> {
         T get() throws OutputException;
     }
 
-    private <T> void apply(List<T> list, StepData stepData, ValueSupplier<T> value) throws OutputException {
-        String listName = cmdType.name().toLowerCase() + " list";
+    /**
+     * The filler a missing entry of {@code type}'s list gets when the list is padded up to an index:
+     * {@code 0f}, {@code ""}, {@code false} or black, as SkysongItems' {@code /si cmd set} pads.
+     * Placeholders such as {@code cmd:float:3} read a missing entry as this value too.
+     */
+    public static <T> T padValue(CmdType type, Class<T> valueClass) {
+        Object value = switch (type) {
+            case FLOAT -> 0f;
+            case STRING -> "";
+            case BOOLEAN -> false;
+            case COLOR -> Color.fromRGB(0, 0, 0);
+        };
+        return valueClass.cast(value);
+    }
+
+    /**
+     * Applies {@code operation} to {@code list} in place. {@code index} is 0-based, or null when the
+     * step gave none. A list shorter than the index (an empty one, for an item without custom model
+     * data) is first padded with {@code filler}, so {@code set} and {@code add} always land on
+     * {@code index}; {@code remove} of an entry that isn't there changes nothing.
+     */
+    static <T> void edit(List<T> list, Operation operation, Integer index, T filler, ValueSupplier<T> value) throws OutputException {
+        if (index == null) {
+            if (operation != Operation.ADD) {
+                throw new OutputException("'" + operation.name().toLowerCase() + "' needs an 'index'");
+            }
+            list.add(value.get());
+            return;
+        }
+        if (index < 0) {
+            throw new OutputException("index " + index + " is negative (indexes start at 0)");
+        }
         switch (operation) {
             case SET: {
-                int i = requireIndex(stepData);
-                checkIndex(i, list.size(), listName);
-                list.set(i, value.get());
+                T v = value.get();
+                pad(list, index + 1, filler);
+                list.set(index, v);
                 break;
             }
             case ADD: {
-                if (index == null) {
-                    list.add(value.get());
-                } else {
-                    int i = PlaceholderParser.resolveInt(index, stepData, "index");
-                    if (i < 0 || i > list.size()) {
-                        throw new OutputException("cannot insert at index " + i + " (" + listName + " has " + list.size() + " entries)");
-                    }
-                    list.add(i, value.get());
-                }
+                T v = value.get();
+                pad(list, index, filler);
+                list.add(index, v);
                 break;
             }
             case REMOVE: {
-                int i = requireIndex(stepData);
-                checkIndex(i, list.size(), listName);
-                list.remove(i);
+                if (index < list.size()) list.remove((int) index);
                 break;
             }
         }
     }
 
-    private int requireIndex(StepData stepData) throws OutputException {
-        if (index == null) {
-            throw new OutputException("'" + operation.name().toLowerCase() + "' needs an 'index'");
-        }
-        return PlaceholderParser.resolveInt(index, stepData, "index");
+    private static <T> void pad(List<T> list, int size, T filler) {
+        while (list.size() < size) list.add(filler);
     }
 
     private List<String> requireValues() throws OutputException {
@@ -133,11 +164,5 @@ public class CMDStep extends OutputStep {
             throw new OutputException("'" + operation.name().toLowerCase() + "' needs at least one entry in 'values'");
         }
         return values;
-    }
-
-    private static void checkIndex(int i, int size, String listName) throws OutputException {
-        if (i < 0 || i >= size) {
-            throw new OutputException("index " + i + " is out of range (" + listName + " has " + size + " entries)");
-        }
     }
 }

@@ -151,8 +151,25 @@ Custom model data holds four lists: floats, strings, booleans (flags) and colors
 |---|---|
 | `cmd_type` | `float`, `string`, `boolean`, `color` |
 | `operation` | `set` (replace entry at `index`), `add` (append, or insert at `index` if given), `remove` (delete entry at `index`) |
-| `index` | number or placeholder |
+| `index` | number or placeholder, counting from 0 |
 | `values` | list; floats sum every entry, other kinds take the first. Not needed for `remove`. |
+
+The item doesn't need custom model data already, and the list doesn't need to reach `index`.
+A missing list is created, and a short one is padded up to `index` with `0` (floats), `""`
+(strings), `false` (booleans) or black (colours), the same fillers as `/si cmd set`. So on an
+item with no custom model data, `set` of string `index: 2` gives `["", "", "value"]`, and
+`add` at `index: 3` on a two-entry float list `[1, 2]` gives `[1, 2, 0, value]`. `remove` of an
+entry that isn't there leaves the list as it is. A negative index refuses the craft.
+
+To change a number instead of replacing it, sum the current entry with the change: a missing
+entry reads as `0` (see placeholders below), so this also works on an item without one.
+```yaml
+  - type: cmd
+    cmd_type: float
+    operation: set
+    index: 1
+    values: ["pivot;cmd:float:1", "-2"]   # entry 1 goes down by 2 (from 0 if it was missing)
+```
 
 Colours accept `"255,0,0"`, `"#FF0000"` or an RGB integer (which is what colour tags store, so
 `"marked:1;tag:dye_color"` works directly).
@@ -262,6 +279,9 @@ Any `values` entry or `index` may be a placeholder. A placeholder contains a `;`
 | data | `tag:TAG_ID` · `material` (e.g. SHIELD) · `amount` (stack size) · `cmd:float:I` · `cmd:string:I` · `cmd:boolean:I` · `cmd:color:I` (RGB integer) · `cmd:floats` / `cmd:strings` / `cmd:booleans` / `cmd:colors` (count) · `uuid` (random id) |
 
 Examples: `marked:1;tag:dye_color`, `pivot;cmd:colors` (the next free colour slot), `pivot;uuid`.
+
+`cmd:TYPE:I` reads an entry the item doesn't have as the cmd step's filler (`0`, `""`, `false`,
+black) instead of refusing the craft. Only a negative index is an error.
 
 ## What happens when something is wrong
 
