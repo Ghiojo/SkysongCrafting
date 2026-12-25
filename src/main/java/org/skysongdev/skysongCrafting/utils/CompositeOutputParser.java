@@ -72,9 +72,36 @@ public final class CompositeOutputParser {
         return new CompositeOutput(outputItems, outputStrings, steps);
     }
 
+    /**
+     * Reads a list of steps that isn't a whole output file, such as a variant option's {@code steps}: no
+     * {@code save} is needed, since the caller takes the pivot.
+     *
+     * @param context names the file and entry in warnings
+     * @return the steps, or {@code null} after a warning naming the step
+     */
+    public static List<OutputStep> parseSteps(List<Map<?, ?>> rawSteps, String context, Consumer<String> warnings) {
+        List<OutputStep> steps = new ArrayList<>();
+        for (int i = 0; i < rawSteps.size(); i++) {
+            try {
+                steps.add(parseStep(rawSteps.get(i)));
+            } catch (ParseException e) {
+                warnings.accept(context + ", step " + (i + 1) + ": " + e.getMessage() + ".");
+                return null;
+            }
+        }
+        return steps;
+    }
+
     private static OutputStep parseStep(Map<?, ?> raw) throws ParseException {
         String type = requireString(raw, "type").toLowerCase();
         switch (type) {
+            case "model": {
+                String model = requireString(raw, "item_model").trim();
+                if (!ModelStep.isValid(model)) {
+                    throw new ParseException("'item_model' must be namespace:path in lowercase, or default, got '" + model + "'");
+                }
+                return new ModelStep(model.equals("default") ? null : model);
+            }
             case "constituents": {
                 Constituents.From from = raw.get("from") == null ? Constituents.From.CONSUMED : requireEnum(raw, "from", Constituents.From.class);
                 Constituents.Nested nested = raw.get("nested") == null ? Constituents.Nested.FLATTEN : requireEnum(raw, "nested", Constituents.Nested.class);
@@ -192,7 +219,7 @@ public final class CompositeOutputParser {
                 return new SaveStep(amount);
             }
             default:
-                throw new ParseException("unknown step type '" + type + "' (expected fetch, tag, constituents, trait, lore, charges, hp, transform, timers, cmd, blend or save)");
+                throw new ParseException("unknown step type '" + type + "' (expected fetch, tag, constituents, model, trait, lore, charges, hp, transform, timers, cmd, blend or save)");
         }
     }
 

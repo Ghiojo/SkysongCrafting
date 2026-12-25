@@ -1,5 +1,7 @@
 package org.skysongdev.skysongCrafting.utils;
 
+import org.skysongdev.skysongCrafting.data.variants.VariantSet;
+import org.skysongdev.skysongCrafting.data.variants.VariantSetParser;
 import org.skysongdev.skysongCrafting.data.menus.MenuLayout;
 import org.skysongdev.skysongCrafting.data.menus.MenuLayoutParser;
 import org.skysongdev.skysongCrafting.data.tiers.TierLadder;
@@ -466,6 +468,58 @@ public class YamlParsingUtils {
         return marks;
     }
 
+    /** A VARIANT station: its menu and variant sets must have loaded, or the station is not loaded. */
+    private static Workstation variantStation(YamlConfiguration config, String key, String name, String icon){
+        String menuId = config.getString(key + ".menu", "variant_default");
+        MenuLayout menu = Instance().getMenuLayouts().get(menuId);
+        if(menu == null){
+            SkysongCrafting.Instance().getLogger().warning("workstations.yml '" + key + "': menu '" + menuId
+                    + "' isn't a loaded file in menus/. Workstation not loaded.");
+            return null;
+        }
+        List<String> setIds = config.getStringList(key + ".variant_sets");
+        if(setIds.isEmpty()){
+            SkysongCrafting.Instance().getLogger().warning("workstations.yml '" + key + "': a VARIANT station needs 'variant_sets'. Workstation not loaded.");
+            return null;
+        }
+        List<VariantSet> sets = new ArrayList<>();
+        for(String setId : setIds){
+            VariantSet set = Instance().getVariantSets().get(setId.trim());
+            if(set == null){
+                SkysongCrafting.Instance().getLogger().warning("workstations.yml '" + key + "': variant set '" + setId
+                        + "' isn't a loaded file in variants/; the station offers the others.");
+                continue;
+            }
+            sets.add(set);
+        }
+        return new Workstation(name, icon, WorkbenchGUIType.VARIANT, key, menu, sets);
+    }
+
+    /** Loads variants/*.yml (after ingredient tags). A broken set is skipped with a warning. */
+    public static void loadVariantSets(){
+        Instance().getVariantSets().clear();
+        File folder = VARIANTS_PATH.toFile();
+        if(!folder.isDirectory() && !folder.mkdirs()){
+            SkysongCrafting.Instance().getLogger().warning("Could not create the variants folder.");
+            return;
+        }
+        File[] files = folder.listFiles();
+        if(files == null) return;
+        Arrays.sort(files);
+        Skills skills = SkysongApis.stats().skills();
+        for(File file : files){
+            String fileName = file.getName();
+            String lower = fileName.toLowerCase(Locale.ROOT);
+            if(!file.isFile() || !(lower.endsWith(".yml") || lower.endsWith(".yaml"))) continue;
+            String id = fileName.substring(0, fileName.lastIndexOf('.'));
+            VariantSet set = VariantSetParser.parse(id, YamlConfiguration.loadConfiguration(file), Instance().getTagMap(),
+                    entry -> SkillRequirement.parse(entry, skills),
+                    material -> Material.matchMaterial(material) != null && Material.matchMaterial(material).isItem(),
+                    SkysongCrafting.Instance().getLogger()::warning);
+            if(set != null) Instance().getVariantSets().put(id, set);
+        }
+    }
+
     public static void initializeWorkbenches(){
         org.skysongdev.skysongCrafting.utils.Utils.Instance().getWorkstationTypes().clear();
         File file = WORKSTATIONS_PATH.toFile();
@@ -478,7 +532,13 @@ public class YamlParsingUtils {
             String name = config.getString(key + ".name", key);
             String icon = config.getString(key + ".icon");
             String guiType  = config.getString(key + ".gui_layout", "WORKBENCH").toUpperCase();
-            Workstation workstation = new Workstation(name, icon, WorkbenchGUIType.valueOf(guiType), key);
+            Workstation workstation;
+            if(guiType.equals("VARIANT")){
+                workstation = variantStation(config, key, name, icon);
+                if(workstation == null) continue; // already warned
+            } else {
+                workstation = new Workstation(name, icon, WorkbenchGUIType.valueOf(guiType), key);
+            }
             Instance().getWorkstationTypes().put(key, workstation);
         }
     }

@@ -31,3 +31,4 @@ option_lore:
   missing_cost: "<red>Missing materials"
   current: "<green>Current look"
   click: "<yellow>Click to apply"
+  one_item: "<red>Put in one item at a time"   # on the nothing button when the slot holds a stack

@@ -2,3 +2,10 @@ test_station:
   name: "Test Workstation"
   icon: "CRAFTING_TABLE"
   gui_layout: "WORKBENCH"
+# A variant station: players put in an item and pick a new look for it (see docs/VARIANT_FORMAT.md).
+# test_finishing_bench:
+#   name: "Finishing Bench"
+#   icon: "SMITHING_TABLE"
+#   gui_layout: "VARIANT"
+#   menu: variant_default          # a file in menus/
+#   variant_sets: [example_variants]   # files in variants/, in the order their categories are listed

@@ -26,6 +26,8 @@ public abstract class Constants {
     public static final Path TIERS_PATH = RESOURCES_PATH.resolve("tiers");
     /** Menu layouts of variant stations. */
     public static final Path MENUS_PATH = RESOURCES_PATH.resolve("menus");
+    /** Variant sets: the looks variant stations offer. */
+    public static final Path VARIANTS_PATH = RESOURCES_PATH.resolve("variants");
     public static final Path RECIPES_PATH = RESOURCES_PATH.resolve("recipes");
     public static final Path WORKSTATIONS_PATH = RESOURCES_PATH.resolve("workstations.yml");
     /** Optional: recipe tag groups and tags by recipe id. */

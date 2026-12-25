@@ -1,0 +1,540 @@
+package org.skysongdev.skysongCrafting.GUI;
+
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.TextDecoration;
+import net.kyori.adventure.text.minimessage.MiniMessage;
+import org.bukkit.Bukkit;
+import org.bukkit.Material;
+import org.bukkit.NamespacedKey;
+import org.bukkit.Registry;
+import org.bukkit.Sound;
+import org.bukkit.entity.Player;
+import org.bukkit.event.inventory.ClickType;
+import org.bukkit.event.inventory.InventoryAction;
+import org.bukkit.event.inventory.InventoryClickEvent;
+import org.bukkit.event.inventory.InventoryDragEvent;
+import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.PlayerInventory;
+import org.bukkit.inventory.meta.ItemMeta;
+import org.bukkit.persistence.PersistentDataType;
+import org.skysongdev.skysongCrafting.SkysongCrafting;
+import org.skysongdev.skysongCrafting.api.VariantAppliedEvent;
+import org.skysongdev.skysongCrafting.api.VariantApplyEvent;
+import org.skysongdev.skysongCrafting.api.VariantCost;
+import org.skysongdev.skysongCrafting.api.WorkstationInfo;
+import org.skysongdev.skysongCrafting.data.MarkedItem;
+import org.skysongdev.skysongCrafting.data.menus.ItemSpec;
+import org.skysongdev.skysongCrafting.data.menus.MenuItems;
+import org.skysongdev.skysongCrafting.data.menus.MenuLayout;
+import org.skysongdev.skysongCrafting.data.menus.Paging;
+import org.skysongdev.skysongCrafting.data.output.OutputException;
+import org.skysongdev.skysongCrafting.data.output.data.StepData;
+import org.skysongdev.skysongCrafting.data.output.steps.OutputStep;
+import org.skysongdev.skysongCrafting.data.recipe.ConsumptionRule;
+import org.skysongdev.skysongCrafting.data.recipe.RecipeCondition;
+import org.skysongdev.skysongCrafting.data.recipe.SkillRequirement;
+import org.skysongdev.skysongCrafting.data.variants.CostEntry;
+import org.skysongdev.skysongCrafting.data.variants.CostPlanner;
+import org.skysongdev.skysongCrafting.data.variants.VariantMenu;
+import org.skysongdev.skysongCrafting.data.variants.VariantOption;
+import org.skysongdev.skysongCrafting.data.variants.VariantSet;
+import org.skysongdev.skysongCrafting.data.variants.VariantSetParser;
+import org.skysongdev.skysongCrafting.utils.GUIUtils;
+import org.skysongdev.skysongCrafting.utils.SkysongApis;
+import org.skysongdev.skysongCrafting.utils.Utils;
+import org.skysongdev.skysongstats.api.CharacterId;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.OptionalInt;
+
+import static org.skysongdev.skysongCrafting.utils.Constants.PLUGIN_TAG;
+
+/**
+ * A variant station's menu: the player puts one item in, picks a category (skipped when there is only one),
+ * then one option from a paged list. Each option's icon is the item with that look applied. Shared by everyone
+ * looking at the same placed station, like the workbenches.
+ */
+public class VariantGUI extends AbstractWorkbench {
+    private static final String ACTION_PREFIX = "variant:";
+
+    private final MenuLayout menu;
+    private final List<VariantSet> sets;
+    /** The category being shown; {@code null} on the category page. */
+    private String categoryId;
+    private int page = 1;
+    private ItemStack lastInput;
+    /** Option previews for the item in the slot, by set/category/option; cleared when the item changes. */
+    private final Map<String, Preview> previews = new HashMap<>();
+
+    private record Preview(ItemStack item, String error) {}
+
+    /** An option as one player sees it. */
+    private record OptionState(List<String> skillFailures, CostPlanner.Plan plan, boolean current, String error) {
+        boolean usable() {
+            return skillFailures.isEmpty() && plan.affordable() && !current && error == null;
+        }
+    }
+
+    public VariantGUI(String type, ItemStack icon, String name, MenuLayout menu, List<VariantSet> sets) {
+        super(type, icon, name, WorkbenchGUIType.VARIANT);
+        this.menu = menu;
+        this.sets = List.copyOf(sets);
+        this.inventory = SkysongCrafting.Instance().getServer().createInventory(this, menu.size(),
+                MenuItems.text(SkysongCrafting.GetMM(), menu.title(), Map.of("station", name)));
+        this.inputSlotReferences = new ArrayList<>(List.of(menu.inputSlot()));
+        this.outputSlotReferences = new ArrayList<>();
+        this.craftingButtonLocation = -1;
+        SetupGUI();
+    }
+
+    @Override
+    protected void SetupGUI() {
+        for (int slot = 0; slot < menu.size(); slot++) {
+            if (slot == menu.inputSlot()) continue;
+            inventory.setItem(slot, menu.filler() == null ? null : locked(MenuItems.build(menu.filler(), Map.of())));
+        }
+    }
+
+    @Override
+    public void CheckForRecipes(Player player) {
+        refresh(player);
+    }
+
+    @Override
+    public void UpdateRecipeDisplay(Player player) {
+        refresh(player);
+    }
+
+    @Override
+    public void CraftItem(Player player) {
+        // variant stations apply options instead of crafting
+    }
+
+    // ---- clicks ----
+
+    /** Every click in this menu comes here: only the input slot takes items, every other slot is a button or locked. */
+    public void onClick(InventoryClickEvent event) {
+        Player player = (Player) event.getWhoClicked();
+        int raw = event.getRawSlot();
+        boolean top = raw >= 0 && raw < menu.size();
+        if (event.getAction() == InventoryAction.COLLECT_TO_CURSOR) {
+            event.setCancelled(true);
+            return;
+        }
+        if (!top) {
+            if (event.isShiftClick()) {
+                event.setCancelled(true);
+                ItemStack moving = event.getCurrentItem();
+                if (moving != null && moving.getType() != Material.AIR && isEmpty(inventory.getItem(menu.inputSlot()))) {
+                    inventory.setItem(menu.inputSlot(), moving.clone());
+                    event.setCurrentItem(null);
+                }
+                later(player);
+            }
+            return;
+        }
+        if (raw == menu.inputSlot()) {
+            if (event.getClick() == ClickType.DOUBLE_CLICK) event.setCancelled(true);
+            later(player);
+            return;
+        }
+        event.setCancelled(true);
+        ItemStack clicked = event.getCurrentItem();
+        if (clicked == null || clicked.getItemMeta() == null) return;
+        String action = clicked.getItemMeta().getPersistentDataContainer().get(GUIUtils.ClickableKey, PersistentDataType.STRING);
+        if (action == null || !action.startsWith(ACTION_PREFIX)) return;
+        String[] parts = action.substring(ACTION_PREFIX.length()).split(":", 2);
+        switch (parts[0]) {
+            case "back" -> { categoryId = null; page = 1; }
+            case "previous" -> page--;
+            case "next" -> page++;
+            case "category" -> { categoryId = parts[1]; page = 1; }
+            case "option" -> apply(player, parts[1]);
+            default -> { return; }
+        }
+        click(player);
+        refresh(player);
+    }
+
+    public void onDrag(InventoryDragEvent event) {
+        for (int raw : event.getRawSlots()) {
+            if (raw < menu.size() && raw != menu.inputSlot()) {
+                event.setCancelled(true);
+                return;
+            }
+        }
+        later((Player) event.getWhoClicked());
+    }
+
+    private void later(Player player) {
+        Bukkit.getScheduler().runTaskLater(SkysongCrafting.Instance(), () -> refresh(player), 1L);
+    }
+
+    // ---- drawing ----
+
+    /** Redraws the menu for the item in the slot, as {@code player} sees it. */
+    public void refresh(Player player) {
+        ItemStack input = inventory.getItem(menu.inputSlot());
+        if (isEmpty(input)) input = null;
+        if (!sameItem(input, lastInput)) {
+            previews.clear();
+            categoryId = null;
+            page = 1;
+            lastInput = input == null ? null : input.clone();
+        }
+        SetupGUI();
+        if (input == null) return;
+
+        List<VariantMenu.Category> categories = VariantMenu.categories(applicableSets(input));
+        if (input.getAmount() > 1) {
+            showNothing(menu.lore("one_item"));
+            return;
+        }
+        if (categories.isEmpty()) {
+            showNothing(null);
+            return;
+        }
+        VariantMenu.Category shown = null;
+        if (categories.size() == 1) {
+            shown = categories.get(0);
+        } else if (categoryId != null) {
+            for (VariantMenu.Category category : categories) if (category.id().equals(categoryId)) shown = category;
+        }
+        if (shown == null) {
+            categoryId = null;
+            drawCategories(categories);
+            return;
+        }
+        categoryId = shown.id();
+        drawOptions(player, input, shown, categories.size() > 1);
+    }
+
+    private void drawCategories(List<VariantMenu.Category> categories) {
+        Paging paging = Paging.of(categories.size(), menu.contentSlots().size(), page);
+        page = paging.page();
+        for (int i = paging.first(); i < paging.end(); i++) {
+            VariantMenu.Category category = categories.get(i);
+            ItemStack icon = MenuItems.build(ItemSpec.of(category.icon(), category.name()), Map.of());
+            inventory.setItem(menu.contentSlots().get(i - paging.first()), action(icon, "category:" + category.id()));
+        }
+        drawPaging(paging, false);
+    }
+
+    private void drawOptions(Player player, ItemStack input, VariantMenu.Category category, boolean withBack) {
+        List<VariantMenu.Entry> shown = new ArrayList<>();
+        List<OptionState> states = new ArrayList<>();
+        for (VariantMenu.Entry entry : category.entries()) {
+            OptionState state = state(player, input, entry);
+            if (!state.usable() && !state.current() && !entry.showLocked()) continue;
+            shown.add(entry);
+            states.add(state);
+        }
+        if (shown.isEmpty()) {
+            showNothing(null);
+            if (withBack) drawButton("back", Map.of(), "back");
+            return;
+        }
+        Paging paging = Paging.of(shown.size(), menu.contentSlots().size(), page);
+        page = paging.page();
+        for (int i = paging.first(); i < paging.end(); i++) {
+            VariantMenu.Entry entry = shown.get(i);
+            inventory.setItem(menu.contentSlots().get(i - paging.first()),
+                    action(optionIcon(input, entry, states.get(i)), "option:" + key(entry)));
+        }
+        drawPaging(paging, withBack);
+    }
+
+    private ItemStack optionIcon(ItemStack input, VariantMenu.Entry entry, OptionState state) {
+        MiniMessage mm = SkysongCrafting.GetMM();
+        VariantOption option = entry.option();
+        boolean locked = !state.usable() && !state.current();
+        ItemStack icon;
+        if (locked && menu.states().lockedIcon() != null) {
+            icon = MenuItems.build(menu.states().lockedIcon(), Map.of());
+        } else {
+            Preview preview = preview(input, entry);
+            icon = preview.item() == null ? input.clone() : preview.item().clone();
+        }
+        ItemMeta meta = icon.getItemMeta();
+        if (meta == null) return icon;
+        String name = locked ? menu.states().lockedNameColor() + mm.stripTags(option.name()) : option.name();
+        meta.displayName(MenuItems.text(mm, name, Map.of()));
+        List<Component> lore = new ArrayList<>();
+        for (String line : option.lore()) lore.add(MenuItems.text(mm, line, Map.of()));
+        for (String line : option.costLore()) lore.add(MenuItems.text(mm, line, Map.of()));
+        if (state.error() != null) lore.add(MenuItems.text(mm, "<red>{reason}", Map.of("reason", state.error())));
+        for (String failure : state.skillFailures()) {
+            String[] parts = failure.split("\u0000", 2);
+            addLine(lore, menu.lore("locked_skill"), Map.of("skill", parts[0], "level", parts.length > 1 ? parts[1] : ""));
+        }
+        if (!state.plan().affordable()) addLine(lore, menu.lore("missing_cost"), Map.of());
+        if (state.current()) addLine(lore, menu.lore("current"), Map.of());
+        else if (state.usable()) addLine(lore, menu.lore("click"), Map.of());
+        meta.lore(lore);
+        if (state.current() && menu.states().currentGlint()) meta.setEnchantmentGlintOverride(true);
+        icon.setItemMeta(meta);
+        return icon;
+    }
+
+    private static void addLine(List<Component> lore, String written, Map<String, String> placeholders) {
+        if (written == null || written.isEmpty()) return;
+        lore.add(MenuItems.text(SkysongCrafting.GetMM(), written, placeholders));
+    }
+
+    private void drawPaging(Paging paging, boolean withBack) {
+        Map<String, String> pages = Map.of("page", String.valueOf(paging.page()), "pages", String.valueOf(paging.pages()));
+        drawButton("page", pages, null);
+        if (paging.hasPrevious()) drawButton("previous", pages, "previous");
+        if (paging.hasNext()) drawButton("next", pages, "next");
+        if (withBack) drawButton("back", pages, "back");
+    }
+
+    private void drawButton(String name, Map<String, String> placeholders, String action) {
+        MenuLayout.Button button = menu.button(name);
+        if (button == null || button.slot() < 0) return;
+        ItemStack item = MenuItems.build(button.item(), placeholders);
+        inventory.setItem(button.slot(), action == null ? locked(item) : action(item, action));
+    }
+
+    private void showNothing(String extraLine) {
+        MenuLayout.Button button = menu.button("nothing");
+        ItemStack item = MenuItems.build(button.item(), Map.of());
+        if (extraLine != null && !extraLine.isEmpty()) {
+            ItemMeta meta = item.getItemMeta();
+            List<Component> lore = new ArrayList<>(meta.lore() == null ? List.of() : meta.lore());
+            lore.add(MenuItems.text(SkysongCrafting.GetMM(), extraLine, Map.of()));
+            meta.lore(lore);
+            item.setItemMeta(meta);
+        }
+        inventory.setItem(menu.contentSlots().get(0), locked(item));
+    }
+
+    // ---- options ----
+
+    /** The station's sets that apply to the item: accepts its crafting id and its where checks pass. */
+    private List<VariantSet> applicableSets(ItemStack item) {
+        String id = SkysongApis.craftingId(item);
+        List<VariantSet> applicable = new ArrayList<>();
+        for (VariantSet set : sets) {
+            if (!set.accepts(id)) continue;
+            if (holds(set.where(), item)) applicable.add(set);
+        }
+        return applicable;
+    }
+
+    private static boolean holds(List<RecipeCondition> checks, ItemStack item) {
+        StepData data = data(item);
+        for (RecipeCondition check : checks) {
+            try {
+                if (check.test(data) != null) return false;
+            } catch (OutputException e) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static StepData data(ItemStack item) {
+        return new StepData(new ArrayList<>(List.of(new MarkedItem(0, item.clone()))), null, new ArrayList<>());
+    }
+
+    private OptionState state(Player player, ItemStack input, VariantMenu.Entry entry) {
+        VariantOption option = entry.option();
+        List<String> skillFailures = new ArrayList<>();
+        if (!option.skills().isEmpty()) {
+            Optional<CharacterId> character = SkysongApis.stats().profiles().active(player.getUniqueId());
+            for (SkillRequirement requirement : option.skills()) {
+                SkillRequirement.Check check = requirement.check(SkysongApis.stats().skills(), character);
+                if (!check.met()) skillFailures.add(check.skillName() + "\u0000" + check.requiredLevel());
+            }
+        }
+        boolean current = option.currentWhen() != null && holds(List.of(option.currentWhen()), input);
+        CostPlanner.Plan plan = CostPlanner.plan(option.costs(), stacks(player.getInventory()));
+        String error = preview(input, entry).error();
+        return new OptionState(skillFailures, plan, current, error);
+    }
+
+    /** The item with the option applied, run once per item and option. */
+    private Preview preview(ItemStack input, VariantMenu.Entry entry) {
+        return previews.computeIfAbsent(key(entry), k -> {
+            try {
+                return new Preview(run(entry.option().steps(), input), null);
+            } catch (OutputException e) {
+                return new Preview(null, e.getMessage());
+            }
+        });
+    }
+
+    /** Runs an option's steps on a copy of the item; the result is the pivot. */
+    private static ItemStack run(List<OutputStep> steps, ItemStack input) throws OutputException {
+        StepData data = data(input);
+        for (int i = 0; i < steps.size(); i++) {
+            OutputStep step = steps.get(i);
+            try {
+                data = step.execute(data);
+            } catch (OutputException e) {
+                throw new OutputException("Step " + i + " (" + step.getType() + "): " + e.getMessage());
+            } catch (RuntimeException e) {
+                throw new OutputException("Step " + i + " (" + step.getType() + ") failed unexpectedly: " + e);
+            }
+        }
+        if (data.getPivotItem() == null) throw new OutputException("the option's steps left no item");
+        return data.getPivotItem();
+    }
+
+    private static String key(VariantMenu.Entry entry) {
+        return entry.setId() + "/" + entry.categoryId() + "/" + entry.option().id();
+    }
+
+    /** Applies an option: checks again, asks listeners, runs the steps, takes the cost, then swaps the item. */
+    private void apply(Player player, String optionKey) {
+        ItemStack input = inventory.getItem(menu.inputSlot());
+        if (isEmpty(input) || input.getAmount() != 1) return;
+        VariantMenu.Entry entry = null;
+        for (VariantMenu.Category category : VariantMenu.categories(applicableSets(input))) {
+            for (VariantMenu.Entry candidate : category.entries()) if (key(candidate).equals(optionKey)) entry = candidate;
+        }
+        if (entry == null) return;
+        VariantOption option = entry.option();
+        MiniMessage mm = SkysongCrafting.GetMM();
+        OptionState state = state(player, input, entry);
+        if (state.current()) {
+            player.sendMessage(mm.deserialize(PLUGIN_TAG + "<gray>That is already this item's look."));
+            return;
+        }
+        if (!state.skillFailures().isEmpty()) {
+            List<String> needs = new ArrayList<>();
+            for (String failure : state.skillFailures()) needs.add(failure.replace('\u0000', ':').replace(":", ": "));
+            player.sendMessage(mm.deserialize(PLUGIN_TAG + "<red>You need <gray>" + mm.escapeTags(String.join(", ", needs))));
+            return;
+        }
+
+        List<VariantCost> costs = new ArrayList<>();
+        for (CostEntry cost : option.costs()) costs.add(new VariantCost(cost.ingredient(), cost.amount()));
+        WorkstationInfo workstation = reference == null ? null : reference.toInfo();
+        VariantApplyEvent event = new VariantApplyEvent(player, workstation, input, entry.setId(), entry.categoryId(), option.id(), costs);
+        Bukkit.getPluginManager().callEvent(event);
+        if (event.isCancelled()) {
+            player.sendMessage(mm.deserialize(PLUGIN_TAG + "<red>").append(event.getCancelMessage().orElse(Component.text("You can't change this item right now."))));
+            return;
+        }
+        List<CostEntry> allCosts = new ArrayList<>(option.costs());
+        try {
+            for (VariantCost added : event.getAddedCosts()) {
+                allCosts.add(VariantSetParser.parseCost(added.ingredient() + "*" + added.amount(), Utils.Instance().getTagMap()));
+            }
+        } catch (IllegalArgumentException e) {
+            SkysongCrafting.Instance().getLogger().warning("A VariantApplyEvent listener added a cost that can't be read: " + e.getMessage());
+            player.sendMessage(mm.deserialize(PLUGIN_TAG + "<red>Could not change the item: <gray>a cost can't be read."));
+            return;
+        }
+        CostPlanner.Plan plan = CostPlanner.plan(allCosts, stacks(player.getInventory()));
+        if (!plan.affordable()) {
+            player.sendMessage(mm.deserialize(PLUGIN_TAG + "<red>Missing materials: <gray>" + mm.escapeTags(String.join(", ", plan.missing()))));
+            return;
+        }
+        ItemStack result;
+        try {
+            result = run(option.steps(), input);
+        } catch (OutputException e) {
+            player.sendMessage(mm.deserialize(PLUGIN_TAG + "<red>Could not change the item: <gray>" + mm.escapeTags(e.getMessage())));
+            SkysongCrafting.Instance().getLogger().warning("Variant '" + optionKey + "' refused for " + player.getName() + ": " + e.getMessage());
+            return;
+        }
+        ItemStack before = input.clone();
+        if (!pay(player, plan)) {
+            player.sendMessage(mm.deserialize(PLUGIN_TAG + "<red>Missing materials."));
+            return;
+        }
+        inventory.setItem(menu.inputSlot(), result);
+        Bukkit.getPluginManager().callEvent(new VariantAppliedEvent(player, workstation, before, result,
+                entry.setId(), entry.categoryId(), option.id()));
+        playSound(player, option.sound());
+    }
+
+    /** Takes the planned items and charges from the player's inventory; false (nothing taken) if it changed. */
+    private static boolean pay(Player player, CostPlanner.Plan plan) {
+        PlayerInventory inv = player.getInventory();
+        for (CostPlanner.Take take : plan.takes()) {
+            ItemStack item = inv.getItem(take.slot());
+            if (isEmpty(item) || item.getAmount() < take.amount()) return false;
+            if (take.charges() > 0 && SkysongApis.items().charges().get(item).orElse(-1) < take.charges()) return false;
+        }
+        for (CostPlanner.Take take : plan.takes()) {
+            ItemStack item = inv.getItem(take.slot());
+            if (take.charges() > 0) {
+                SkysongApis.items().charges().add(player, item, -take.charges());
+                inv.setItem(take.slot(), item);
+            }
+            if (take.amount() > 0) {
+                if (item.getAmount() > take.amount()) {
+                    item.setAmount(item.getAmount() - take.amount());
+                    inv.setItem(take.slot(), item);
+                } else {
+                    inv.setItem(take.slot(), null);
+                }
+            }
+        }
+        return true;
+    }
+
+    private static List<CostPlanner.Stack> stacks(PlayerInventory inv) {
+        List<CostPlanner.Stack> stacks = new ArrayList<>();
+        ItemStack[] contents = inv.getStorageContents();
+        for (int slot = 0; slot < contents.length; slot++) {
+            ItemStack item = contents[slot];
+            if (isEmpty(item)) continue;
+            String id = SkysongApis.craftingId(item);
+            if (id == null) continue;
+            OptionalInt charges = SkysongApis.items().charges().get(item);
+            stacks.add(new CostPlanner.Stack(slot, id, item.getAmount(), charges.orElse(-1)));
+        }
+        return stacks;
+    }
+
+    // ---- helpers ----
+
+    private static ItemStack action(ItemStack item, String action) {
+        ItemMeta meta = item.getItemMeta();
+        if (meta == null) return item;
+        meta.getPersistentDataContainer().set(GUIUtils.ClickableKey, PersistentDataType.STRING, ACTION_PREFIX + action);
+        item.setItemMeta(meta);
+        return item;
+    }
+
+    private static ItemStack locked(ItemStack item) {
+        ItemMeta meta = item.getItemMeta();
+        if (meta == null) return item;
+        meta.getPersistentDataContainer().set(GUIUtils.NonSelectableKey, PersistentDataType.BOOLEAN, true);
+        item.setItemMeta(meta);
+        return item;
+    }
+
+    private static boolean isEmpty(ItemStack item) {
+        return item == null || item.getType() == Material.AIR;
+    }
+
+    private static boolean sameItem(ItemStack a, ItemStack b) {
+        if (a == null || b == null) return a == b;
+        return a.isSimilar(b) && a.getAmount() == b.getAmount();
+    }
+
+    private static void click(Player player) {
+        Sound sound = Registry.SOUND_EVENT.get(new NamespacedKey("minecraft", "ui.button.click"));
+        if (sound != null) player.playSound(player.getLocation(), sound, 0.5f, 1.0f);
+    }
+
+    private static void playSound(Player player, String key) {
+        Sound sound = null;
+        if (key != null) {
+            NamespacedKey parsed = NamespacedKey.fromString(key.toLowerCase(java.util.Locale.ROOT));
+            if (parsed != null) sound = Registry.SOUND_EVENT.get(parsed);
+        }
+        if (sound == null) sound = Registry.SOUND_EVENT.get(new NamespacedKey("minecraft", "ui.cartography_table.take_result"));
+        if (sound != null) player.playSound(player.getLocation(), sound, 1.0f, 1.0f);
+    }
+}
