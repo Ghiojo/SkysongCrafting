@@ -266,6 +266,29 @@ Branch: `feature/cmd-step-array-tags`.
 - Not done (not asked): the `tag` step still can't write array tags (it refuses them with a message).
 - Checks: real `./gradlew clean build`, 157 unit tests pass.
 
+## Milestone 12 — assembly recipes and variant stations, API 1.3.0 (2026-12-25; awaiting owner build and test)
+
+Design: the cooking and reskin design doc (Claude Doc in the project). Stacked PRs, merged in order:
+
+1. `feature/assembly-recipes` (#25): `recipe_type: ASSEMBLY`, input roles with accepts / count / distinct / where,
+   shapeless matching by role, every input marked.
+2. `feature/assembly-budgets` (#26): `budgets:` (cost from a tag, capacity fixed or by skill level, minimum),
+   `AssemblyCheckEvent`, budget lines on the craft button.
+3. `feature/nested-ingredient-tags` (#27, from master): `#tag` entries inside `tags/` files, loops cut and logged.
+4. `feature/tier-ladders` (#28): `tiers/` files and `tiers:` on assembly recipes.
+5. `feature/gathering-placeholders` (#29): `marked:*`, `role:NAME:N|*`, `budget:ID;used|capacity|left|minimum`;
+   the `tag` step writes array tags.
+6. `feature/constituents-step` (#30): `type: constituents`, the registered `constituents` string_array tag.
+7. `feature/variant-menu-layouts` (#31): `menus/` files.
+8. `feature/variant-stations` (#32): `gui_layout: VARIANT`, `variants/` sets, options, costs, `VariantApplyEvent`,
+   `VariantAppliedEvent`, `type: model` step.
+9. `feature/variant-color-options` (#33): `color:` options, the hex dialog with item preview, the dye menu.
+10. `docs/assembly-and-variants`: API 1.3.0 (`RecipeInfo.type()`, `Variants`, `TierLadders`), `from: costs` on
+    the constituents step, the worked examples in `docs/COOKING_AND_VARIANTS_EXAMPLE.md`.
+
+- Not done: the anvil fallback for the hex dialog; per-line colouring of `cost.lore`; per-role tier ladders.
+- Checks: real `./gradlew clean build` on every branch. Nothing was tested in-game; the GUIs and dialogs need a server.
+
 ## Later / optional
 - Shapeless conditional recipes already covered (conditions work on any recipe type).
 - Composite steps for name editing, if wanted (lore lines: `lore` step, milestone 8).

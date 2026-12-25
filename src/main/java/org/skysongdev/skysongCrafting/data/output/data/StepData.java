@@ -23,6 +23,7 @@ public class StepData {
     private ArrayList<ResultItem> outputItems;
     private Map<String, AssemblyBudget> budgets = Map.of();
     private Map<String, String> variables = Map.of();
+    private java.util.List<String> paidCosts = java.util.List.of();
 
     public StepData(ArrayList<MarkedItem> markedItems, ItemStack pivotItem, ArrayList<ResultItem> outputItems) {
         this.markedItems = markedItems;
@@ -62,6 +63,15 @@ public class StepData {
 
     public void setVariables(Map<String, String> variables) {
         this.variables = variables == null ? Map.of() : Map.copyOf(variables);
+    }
+
+    /** The crafting ids a variant option's cost uses up, once per item, for {@code constituents} with {@code from: costs}. */
+    public java.util.List<String> getPaidCosts() {
+        return paidCosts;
+    }
+
+    public void setPaidCosts(java.util.List<String> paidCosts) {
+        this.paidCosts = paidCosts == null ? java.util.List.of() : java.util.List.copyOf(paidCosts);
     }
 
     public ItemStack getPivotItem() {

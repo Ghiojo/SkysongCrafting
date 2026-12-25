@@ -75,7 +75,7 @@ past that is refused. Array tags can only be changed right away: `duration`, `af
 ### `constituents` — list what went into the item
 | Key | Values |
 |---|---|
-| `from` | `consumed` (default): inputs the craft uses up, so not `^N` or `!keep` ones · `all`: every marked input |
+| `from` | `consumed` (default): inputs the craft uses up, so not `^N` or `!keep` ones · `all`: every marked input · `costs`: on a variant option, what its cost used up (a platter, a dye), once per item |
 | `nested` | `flatten` (default): an input that has constituents of its own adds those instead of its id · `keep`: its own id |
 | `operation` | `set` (default) replaces the pivot's list · `add` appends to it |
 | `roles` | optional, assembly recipes: only inputs these roles took |

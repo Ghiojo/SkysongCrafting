@@ -30,11 +30,18 @@ import java.util.TreeSet;
  *                          followed through groups of groups. Sorted and unmodifiable; always contains
  *                          {@code ownTags}. Since 1.2.0.
  * @param skillRequirements the recipe's {@code skill_requirements}, in file order. Unmodifiable. Since 1.2.0.
+ * @param type              the recipe's {@code recipe_type}, upper case: {@code SHAPED}, {@code SHAPELESS},
+ *                          {@code SHAPED_MARKING}, {@code SHAPELESS_MARKING} or {@code ASSEMBLY};
+ *                          {@code UNKNOWN} when built without one. Since 1.3.0.
  * @since 1.1.0
  */
 public record RecipeInfo(String id, String name, String tableType, Set<String> ownTags, Set<String> tags,
-                         List<SkillRequirementInfo> skillRequirements) {
+                         List<SkillRequirementInfo> skillRequirements, String type) {
+    /** {@link #type()} when a recipe was built without one. @since 1.3.0 */
+    public static final String UNKNOWN_TYPE = "UNKNOWN";
+
     public RecipeInfo {
+        Objects.requireNonNull(type, "type");
         Objects.requireNonNull(id, "id");
         Objects.requireNonNull(name, "name");
         Objects.requireNonNull(tableType, "tableType");
@@ -54,7 +61,20 @@ public record RecipeInfo(String id, String name, String tableType, Set<String> o
      * @param tableType see {@link #tableType()}
      */
     public RecipeInfo(String id, String name, String tableType) {
-        this(id, name, tableType, Set.of(), Set.of(), List.of());
+        this(id, name, tableType, Set.of(), Set.of(), List.of(), UNKNOWN_TYPE);
+    }
+
+    /**
+     * A recipe without a {@link #type()}. Kept so code built against API 1.2.0 still compiles and runs.
+     */
+    public RecipeInfo(String id, String name, String tableType, Set<String> ownTags, Set<String> tags,
+                      List<SkillRequirementInfo> skillRequirements) {
+        this(id, name, tableType, ownTags, tags, skillRequirements, UNKNOWN_TYPE);
+    }
+
+    /** Whether this is an assembly recipe ({@code recipe_type: ASSEMBLY}). @since 1.3.0 */
+    public boolean isAssembly() {
+        return "ASSEMBLY".equals(type);
     }
 
     /**
