@@ -23,6 +23,11 @@ public class ShapedRecipeInstance extends RecipeInstance {
         this.slotRules = slotRules == null ? new ArrayList<>() : slotRules;
     }
 
+    /** The consumption rule of the recipe's slot {@code i} (consume one when it has no suffix). */
+    protected ConsumptionRule ruleForSlot(int i) {
+        return i < slotRules.size() ? slotRules.get(i) : ConsumptionRule.CONSUME_ONE;
+    }
+
     @Override
     public void ConsumeMaterials(ArrayList<Integer> inputSlots, Inventory inventory) {
         for (int i = 0; i < materialConsumption.size() && i < inputSlots.size(); i++) {

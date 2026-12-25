@@ -1,5 +1,7 @@
 package org.skysongdev.skysongCrafting.listeners;
 
+import org.skysongdev.skysongCrafting.utils.Constants;
+import org.skysongdev.skysongitems.api.OnTransform;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.skysongdev.skysongCrafting.SkysongCrafting;
@@ -41,6 +43,12 @@ public class SkysongItemsRegistrationListener implements Listener {
                 registered.add(tagId);
             }
         }
+        // The constituents step's list of crafting ids; kept when the item transforms, so its value stays known.
+        String constituents = Constants.CONSTITUENTS_KEY;
+        if (!(tags.exists(constituents) && !registeredByUs.contains(constituents))
+                && event.registerTag(SkysongCrafting.Instance(), constituents, TagType.STRING_ARRAY, OnTransform.KEEP, false)) {
+            registered.add(constituents);
+        }
         registeredByUs.clear();
         registeredByUs.addAll(registered);
     }
@@ -65,6 +73,13 @@ public class SkysongItemsRegistrationListener implements Listener {
                 SkysongCrafting.Instance().getLogger().warning("SkysongItems tag '" + tagId + "' is not a string tag,"
                         + " but SkysongCrafting uses it for ingredient ids or random ids. Change its type in SkysongItems' config.yml.");
             }
+        }
+        String constituents = Constants.CONSTITUENTS_KEY;
+        if (!tags.exists(constituents)) {
+            missing.add(constituents);
+        } else if (tags.type(constituents).orElse(null) != TagType.STRING_ARRAY) {
+            SkysongCrafting.Instance().getLogger().warning("SkysongItems tag '" + constituents + "' is not a string_array tag,"
+                    + " but the constituents step writes crafting ids into it. Change its type in SkysongItems' config.yml.");
         }
         if (!missing.isEmpty()) {
             SkysongCrafting.Instance().getLogger().warning("SkysongItems does not have these tags yet: " + String.join(", ", missing)

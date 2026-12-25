@@ -26,7 +26,7 @@ public class ShapedMarkingRecipeInstance extends ShapedRecipeInstance{
             if (materialMarks.get(i)) {
                 ItemStack item = inventory.getItem(inputSlots.get(i));
                 if (item == null || item.getType() == Material.AIR) continue;
-                markedItems.add(new MarkedItem(j, item.clone()));
+                markedItems.add(new MarkedItem(j, item.clone()).withRule(ruleForSlot(i)));
                 j++;
             }
         }

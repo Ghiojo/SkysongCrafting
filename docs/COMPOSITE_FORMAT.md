@@ -72,6 +72,24 @@ past that is refused. Array tags can only be changed right away: `duration`, `af
   values: ["role:ingredients:*;tag:effects"]
 ```
 
+### `constituents` — list what went into the item
+| Key | Values |
+|---|---|
+| `from` | `consumed` (default): inputs the craft uses up, so not `^N` or `!keep` ones · `all`: every marked input |
+| `nested` | `flatten` (default): an input that has constituents of its own adds those instead of its id · `keep`: its own id |
+| `operation` | `set` (default) replaces the pivot's list · `add` appends to it |
+| `roles` | optional, assembly recipes: only inputs these roles took |
+
+Writes the crafting ids of the marked inputs, in marked order and once per input (two carrots list `carrot`
+twice), into the pivot's `constituents` tag. That is a `string_array` tag SkysongCrafting registers with
+SkysongItems (its id is `constituents_key` in config.yml); it stays when the item transforms. Another plugin
+can then value an item by what it was made of. Assembly recipes mark every input; shaped and shapeless
+recipes only list their marked inputs. More than 64 ids refuses the craft.
+
+```yaml
+- type: constituents      # a stew made with tomato sauce lists carrot, carrot, tomato, salt
+```
+
 ### `trait` — add or remove a SkysongItems trait
 | Key | Values |
 |---|---|
