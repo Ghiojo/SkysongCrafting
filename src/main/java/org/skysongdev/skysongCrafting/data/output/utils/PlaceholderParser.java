@@ -6,6 +6,7 @@ import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.inventory.meta.components.CustomModelDataComponent;
 import org.skysongdev.skysongCrafting.data.output.OutputException;
 import org.skysongdev.skysongCrafting.data.output.data.StepData;
+import org.skysongdev.skysongCrafting.data.output.steps.CMDStep;
 import org.skysongdev.skysongCrafting.utils.SkysongApis;
 import org.skysongdev.skysongitems.api.ItemTags;
 import org.skysongdev.skysongitems.api.TagType;
@@ -27,6 +28,7 @@ import java.util.UUID;
  *               cmd:string:I           I-th string
  *               cmd:boolean:I          I-th flag
  *               cmd:color:I            I-th colour, as an RGB integer
+ *                                      (a missing entry reads as 0, "", false or black)
  *               cmd:floats | cmd:strings | cmd:booleans | cmd:colors   number of entries
  *               material               the item's Material name (e.g. SHIELD)
  *               amount                 the stack size
@@ -95,10 +97,10 @@ public final class PlaceholderParser {
                 if (dataParts.length < 3) throw new OutputException("placeholder '" + value + "' needs an index (cmd:" + kind + ":I)");
                 int index = parseInt(dataParts[2].trim(), "index in placeholder '" + value + "'");
                 switch (kind) {
-                    case "float": return String.valueOf(indexed(cmd.getFloats(), index, "floats", value));
-                    case "string": return indexed(cmd.getStrings(), index, "strings", value);
-                    case "boolean": case "flag": return String.valueOf(indexed(cmd.getFlags(), index, "flags", value));
-                    case "color": return String.valueOf(indexed(cmd.getColors(), index, "colors", value).asRGB());
+                    case "float": return String.valueOf(indexed(cmd.getFloats(), index, CMDStep.padValue(CMDStep.CmdType.FLOAT, Float.class), value));
+                    case "string": return indexed(cmd.getStrings(), index, CMDStep.padValue(CMDStep.CmdType.STRING, String.class), value);
+                    case "boolean": case "flag": return String.valueOf(indexed(cmd.getFlags(), index, CMDStep.padValue(CMDStep.CmdType.BOOLEAN, Boolean.class), value));
+                    case "color": return String.valueOf(indexed(cmd.getColors(), index, CMDStep.padValue(CMDStep.CmdType.COLOR, Color.class), value).asRGB());
                     default: throw new OutputException("unknown custom model data kind '" + kind + "' in placeholder '" + value + "'");
                 }
             }
@@ -184,10 +186,14 @@ public final class PlaceholderParser {
         }
     }
 
-    private static <T> T indexed(List<T> list, int index, String name, String placeholder) throws OutputException {
-        if (index < 0 || index >= list.size()) {
-            throw new OutputException("index " + index + " is out of range in '" + placeholder + "' (item has " + list.size() + " " + name + ")");
+    /**
+     * The entry at {@code index}, or {@code missing} (the cmd step's padding value) when the item has
+     * no such entry, so a missing number reads as 0, the way the cmd step would pad it.
+     */
+    static <T> T indexed(List<T> list, int index, T missing, String placeholder) throws OutputException {
+        if (index < 0) {
+            throw new OutputException("index " + index + " is negative in '" + placeholder + "' (indexes start at 0)");
         }
-        return list.get(index);
+        return index < list.size() ? list.get(index) : missing;
     }
 }
