@@ -1,3 +1,5 @@
+# An ingredient tag: recipes write "#example_tag" to accept any of these crafting ids.
+# An entry may be another tag ("#other_tag"), which adds every item of that tag (tags of tags work too).
 tag_id: "example_tag"
 items:
   - "item1"

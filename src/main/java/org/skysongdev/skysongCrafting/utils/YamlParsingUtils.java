@@ -17,6 +17,7 @@ import org.skysongdev.skysongCrafting.data.MaterialCount;
 import org.skysongdev.skysongCrafting.data.item.TemplateItem;
 import org.skysongdev.skysongCrafting.data.output.*;
 import org.skysongdev.skysongCrafting.data.recipe.*;
+import org.skysongdev.skysongCrafting.data.tags.IngredientTags;
 import org.skysongdev.skysongCrafting.data.recipe.assembly.AssemblyRecipeInstance;
 import org.skysongdev.skysongCrafting.data.recipe.assembly.AssemblyRecipeParser;
 import org.skysongdev.skysongCrafting.data.recipe.assembly.Budget;
@@ -149,16 +150,26 @@ public class YamlParsingUtils {
 
     public static void InstanceTags(){
         Instance().tagMap.clear();
+        Map<String, List<String>> raw = new LinkedHashMap<>();
         for(File file : TAGS_PATH.toFile().listFiles()){
             if(file.isFile() && file.getName().endsWith(".yaml")){
-                String tagId = YamlConfiguration.loadConfiguration(file).getString("tag_id", "NONE");
-                List<String> items = YamlConfiguration.loadConfiguration(file).getStringList("items");
+                YamlConfiguration yaml = YamlConfiguration.loadConfiguration(file);
+                String tagId = yaml.getString("tag_id", "NONE");
+                List<String> items = yaml.getStringList("items");
                 if(items.isEmpty()){
                     SkysongCrafting.Instance().getLogger().warning("Tag " + tagId + " is empty!");
                     continue;
                 }
-                Instance().tagMap.put(tagId, new ArrayList<String>(items));
+                raw.put(tagId, items);
             }
+        }
+        // "#other_tag" entries stand for that tag's items, followed through tags of tags.
+        for(Map.Entry<String, ArrayList<String>> tag : IngredientTags.resolve(raw, SkysongCrafting.Instance().getLogger()::warning).entrySet()){
+            if(tag.getValue().isEmpty()){
+                SkysongCrafting.Instance().getLogger().warning("Tag " + tag.getKey() + " has no items once its #tags are resolved.");
+                continue;
+            }
+            Instance().tagMap.put(tag.getKey(), tag.getValue());
         }
     }
 
