@@ -74,6 +74,9 @@ public class TagStep extends OutputStep {
             throw new OutputException("'" + tagId + "' is not a tag registered in SkysongItems");
         }
         TagType type = foundType.get();
+        if (type.isArray()) {
+            throw new OutputException("'" + tagId + "' is an array tag, which the tag step can't edit yet");
+        }
         ItemStack item = requirePivot(stepData);
 
         if (operation == Operation.ADD && type != TagType.INT && type != TagType.FLOAT) {

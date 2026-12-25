@@ -11,6 +11,7 @@ import org.skysongdev.skysongCrafting.utils.SkysongApis;
 import org.skysongdev.skysongitems.api.ItemTags;
 import org.skysongdev.skysongitems.api.TagType;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -23,7 +24,11 @@ import java.util.UUID;
  * <pre>
  *   reference:  marked:N   (the N-th marked item, counting from 0)
  *               pivot      (the item currently being edited)
- *   data:       tag:TAG_ID             value of a SkysongItems tag on that item
+ *   data:       tag:TAG_ID             value of a SkysongItems tag on that item; for an array
+ *                                      tag every value (see {@link #resolveValues}), which a
+ *                                      single-value read joins with ", "
+ *               tag:TAG_ID:I           I-th value of an array tag, counting from 0
+ *               tag:TAG_ID:size        number of values in an array tag
  *               cmd:float:I            I-th float of the item's custom model data
  *               cmd:string:I           I-th string
  *               cmd:boolean:I          I-th flag
@@ -35,6 +40,9 @@ import java.util.UUID;
  *               uuid                   a fresh random UUID (reference is ignored)
  * </pre>
  * Example: {@code marked:1;tag:dye_color} reads the dye_color tag of the second marked item.
+ * <p>
+ * An array tag the item doesn't have reads as an empty array (size 0), the way SkysongItems treats
+ * it; any other missing tag refuses the craft.
  */
 public final class PlaceholderParser {
     private PlaceholderParser() {}
@@ -43,10 +51,32 @@ public final class PlaceholderParser {
         return value != null && value.contains(";");
     }
 
-    /** Returns the literal unchanged, or the resolved placeholder as a string. */
+    /** Separator used when a whole array tag is read where one value is expected. */
+    public static final String ARRAY_JOINER = ", ";
+
+    /**
+     * What a value stands for: the values of an array tag ({@code array} true, possibly empty) or
+     * exactly one value. Immutable.
+     */
+    public record Resolved(List<String> values, boolean array) {
+        public Resolved {
+            values = List.copyOf(values);
+        }
+    }
+
+    /** Returns the literal unchanged, or the resolved placeholder as a string; an array tag's values are joined with ", ". */
     public static String resolve(String value, StepData stepData) throws OutputException {
+        Resolved resolved = resolveValues(value, stepData);
+        return resolved.array() ? String.join(ARRAY_JOINER, resolved.values()) : resolved.values().get(0);
+    }
+
+    /**
+     * Like {@link #resolve}, but keeps the values of a whole array tag ({@code tag:TAG_ID} on an
+     * array tag) apart instead of joining them, so a step can write each one as its own entry.
+     */
+    public static Resolved resolveValues(String value, StepData stepData) throws OutputException {
         if (value == null) throw new OutputException("missing value");
-        if (!isPlaceholder(value)) return value;
+        if (!isPlaceholder(value)) return single(value);
 
         String[] parts = value.split(";", 2);
         String reference = parts[0].trim();
@@ -56,12 +86,12 @@ public final class PlaceholderParser {
         String dataType = dataParts[0].trim().toLowerCase();
 
         if (dataType.equals("uuid")) {
-            return UUID.randomUUID().toString();
+            return single(UUID.randomUUID().toString());
         }
 
         ItemStack item = resolveReference(reference, stepData);
-        if (dataType.equals("material")) return item.getType().name();
-        if (dataType.equals("amount")) return String.valueOf(item.getAmount());
+        if (dataType.equals("material")) return single(item.getType().name());
+        if (dataType.equals("amount")) return single(String.valueOf(item.getAmount()));
 
         ItemMeta meta = item.getItemMeta();
         if (meta == null) throw new OutputException("item referenced by '" + reference + "' has no item data");
@@ -70,37 +100,46 @@ public final class PlaceholderParser {
             case "tag": {
                 if (dataParts.length < 2) throw new OutputException("placeholder '" + value + "' needs a tag id (tag:TAG_ID)");
                 String tagId = dataParts[1].trim();
+                String element = dataParts.length > 2 ? dataParts[2].trim() : null;
                 ItemTags tags = SkysongApis.items().tags();
                 Optional<TagType> type = tags.type(tagId);
                 if (type.isEmpty()) throw new OutputException("'" + tagId + "' is not a tag registered in SkysongItems");
+                if (type.get().isArray()) {
+                    List<String> array = arrayValues(tags, item, tagId, type.get());
+                    return element == null ? new Resolved(array, true) : single(arrayElement(array, element, tagId, value));
+                }
+                if (element != null) {
+                    throw new OutputException("'" + tagId + "' is not an array tag, so '" + value + "' can't read an entry of it (use tag:" + tagId + ")");
+                }
                 Optional<?> tagValue = switch (type.get()) {
                     case INT -> tags.getInt(item, tagId).stream().boxed().findFirst();
                     case FLOAT -> tags.getFloat(item, tagId);
                     case BOOL -> tags.getBool(item, tagId);
                     case STRING -> tags.getString(item, tagId);
+                    default -> throw new OutputException("tag '" + tagId + "' has a type placeholders cannot read (" + type.get() + ")");
                 };
                 if (tagValue.isEmpty()) {
                     throw new OutputException("item referenced by '" + reference + "' has no '" + tagId + "' tag");
                 }
-                return String.valueOf(tagValue.get());
+                return single(String.valueOf(tagValue.get()));
             }
             case "cmd": {
                 if (dataParts.length < 2) throw new OutputException("placeholder '" + value + "' needs a custom model data kind (cmd:float:I, cmd:color:I, ...)");
                 CustomModelDataComponent cmd = meta.getCustomModelDataComponent();
                 String kind = dataParts[1].trim().toLowerCase();
                 switch (kind) {
-                    case "floats": return String.valueOf(cmd.getFloats().size());
-                    case "strings": return String.valueOf(cmd.getStrings().size());
-                    case "booleans": case "flags": return String.valueOf(cmd.getFlags().size());
-                    case "colors": return String.valueOf(cmd.getColors().size());
+                    case "floats": return single(String.valueOf(cmd.getFloats().size()));
+                    case "strings": return single(String.valueOf(cmd.getStrings().size()));
+                    case "booleans": case "flags": return single(String.valueOf(cmd.getFlags().size()));
+                    case "colors": return single(String.valueOf(cmd.getColors().size()));
                 }
                 if (dataParts.length < 3) throw new OutputException("placeholder '" + value + "' needs an index (cmd:" + kind + ":I)");
                 int index = parseInt(dataParts[2].trim(), "index in placeholder '" + value + "'");
                 switch (kind) {
-                    case "float": return String.valueOf(indexed(cmd.getFloats(), index, CMDStep.padValue(CMDStep.CmdType.FLOAT, Float.class), value));
-                    case "string": return indexed(cmd.getStrings(), index, CMDStep.padValue(CMDStep.CmdType.STRING, String.class), value);
-                    case "boolean": case "flag": return String.valueOf(indexed(cmd.getFlags(), index, CMDStep.padValue(CMDStep.CmdType.BOOLEAN, Boolean.class), value));
-                    case "color": return String.valueOf(indexed(cmd.getColors(), index, CMDStep.padValue(CMDStep.CmdType.COLOR, Color.class), value).asRGB());
+                    case "float": return single(String.valueOf(indexed(cmd.getFloats(), index, CMDStep.padValue(CMDStep.CmdType.FLOAT, Float.class), value)));
+                    case "string": return single(indexed(cmd.getStrings(), index, CMDStep.padValue(CMDStep.CmdType.STRING, String.class), value));
+                    case "boolean": case "flag": return single(String.valueOf(indexed(cmd.getFlags(), index, CMDStep.padValue(CMDStep.CmdType.BOOLEAN, Boolean.class), value)));
+                    case "color": return single(String.valueOf(indexed(cmd.getColors(), index, CMDStep.padValue(CMDStep.CmdType.COLOR, Color.class), value).asRGB()));
                     default: throw new OutputException("unknown custom model data kind '" + kind + "' in placeholder '" + value + "'");
                 }
             }
@@ -145,37 +184,89 @@ public final class PlaceholderParser {
     }
 
     public static float resolveFloat(String value, StepData stepData, String what) throws OutputException {
-        String resolved = resolve(value, stepData);
-        try {
-            return Float.parseFloat(resolved);
-        } catch (NumberFormatException e) {
-            throw new OutputException(what + " must be a number, got '" + resolved + "'" + (isPlaceholder(value) ? " (from " + value + ")" : ""));
-        }
+        return toFloat(resolve(value, stepData), value, what);
     }
 
     public static boolean resolveBoolean(String value, StepData stepData, String what) throws OutputException {
-        String resolved = resolve(value, stepData).trim().toLowerCase();
-        if (resolved.equals("true")) return true;
-        if (resolved.equals("false")) return false;
-        throw new OutputException(what + " must be true or false, got '" + resolved + "'");
+        return toBoolean(resolve(value, stepData), value, what);
     }
 
     /** Accepts {@code R,G,B}, {@code #RRGGBB}, or an RGB integer (which is what colour tags store). */
     public static Color resolveColor(String value, StepData stepData, String what) throws OutputException {
-        String resolved = resolve(value, stepData).trim();
+        return toColor(resolve(value, stepData), value, what);
+    }
+
+    // ---- conversions of an already resolved value; source is what the file wrote, for messages ----
+
+    public static float toFloat(String resolved, String source, String what) throws OutputException {
         try {
-            if (resolved.contains(",")) {
-                String[] rgb = resolved.split(",");
+            return Float.parseFloat(resolved);
+        } catch (NumberFormatException e) {
+            throw new OutputException(what + " must be a number, got '" + resolved + "'" + from(source));
+        }
+    }
+
+    public static boolean toBoolean(String resolved, String source, String what) throws OutputException {
+        String text = resolved.trim().toLowerCase();
+        if (text.equals("true")) return true;
+        if (text.equals("false")) return false;
+        throw new OutputException(what + " must be true or false, got '" + text + "'" + from(source));
+    }
+
+    /** Accepts {@code R,G,B}, {@code #RRGGBB}, or an RGB integer (which is what colour tags store). */
+    public static Color toColor(String resolved, String source, String what) throws OutputException {
+        String text = resolved.trim();
+        try {
+            if (text.contains(",")) {
+                String[] rgb = text.split(",");
                 if (rgb.length != 3) throw new NumberFormatException();
                 return Color.fromRGB(Integer.parseInt(rgb[0].trim()), Integer.parseInt(rgb[1].trim()), Integer.parseInt(rgb[2].trim()));
             }
-            if (resolved.startsWith("#")) {
-                return Color.fromRGB(Integer.parseInt(resolved.substring(1), 16));
+            if (text.startsWith("#")) {
+                return Color.fromRGB(Integer.parseInt(text.substring(1), 16));
             }
-            return Color.fromRGB(Integer.parseInt(resolved));
+            return Color.fromRGB(Integer.parseInt(text));
         } catch (IllegalArgumentException e) {
-            throw new OutputException(what + " must be a colour (R,G,B / #RRGGBB / RGB integer), got '" + resolved + "'");
+            throw new OutputException(what + " must be a colour (R,G,B / #RRGGBB / RGB integer), got '" + text + "'" + from(source));
         }
+    }
+
+    private static String from(String source) {
+        return isPlaceholder(source) ? " (from " + source + ")" : "";
+    }
+
+    private static Resolved single(String value) {
+        return new Resolved(List.of(value), false);
+    }
+
+    /** Every value of an array tag on the item, as text; a missing tag is an empty array. */
+    private static List<String> arrayValues(ItemTags tags, ItemStack item, String tagId, TagType type) throws OutputException {
+        Optional<List<?>> values = switch (type) {
+            case INT_ARRAY -> tags.getIntArray(item, tagId).map(l -> l);
+            case FLOAT_ARRAY -> tags.getFloatArray(item, tagId).map(l -> l);
+            case BOOL_ARRAY -> tags.getBoolArray(item, tagId).map(l -> l);
+            case STRING_ARRAY -> tags.getStringArray(item, tagId).map(l -> l);
+            default -> throw new OutputException("tag '" + tagId + "' has an array type placeholders cannot read (" + type + ")");
+        };
+        List<String> text = new ArrayList<>();
+        for (Object v : values.orElse(List.of())) text.add(String.valueOf(v));
+        return text;
+    }
+
+    /**
+     * The {@code I} or {@code size} part of {@code tag:TAG_ID:I} / {@code tag:TAG_ID:size} on an array.
+     * An index past the end refuses the craft, as a missing tag does.
+     */
+    static String arrayElement(List<String> array, String element, String tagId, String placeholder) throws OutputException {
+        if (element.equalsIgnoreCase("size")) return String.valueOf(array.size());
+        int index = parseInt(element, "index in placeholder '" + placeholder + "'");
+        if (index < 0) {
+            throw new OutputException("index " + index + " is negative in '" + placeholder + "' (indexes start at 0)");
+        }
+        if (index >= array.size()) {
+            throw new OutputException("array tag '" + tagId + "' has no entry " + index + " (it holds " + array.size() + ")");
+        }
+        return array.get(index);
     }
 
     private static int parseInt(String s, String what) throws OutputException {

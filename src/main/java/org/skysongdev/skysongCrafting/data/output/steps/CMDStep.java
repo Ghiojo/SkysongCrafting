@@ -20,6 +20,12 @@ import java.util.List;
  *     index: 2                                  # set/remove: required. add: optional (append when absent)
  *     values: ["marked:1;tag:dye_color"]        # set/add only; floats sum all values, others take the first
  * </pre>
+ * When a value is a whole SkysongItems array tag ({@code "marked:0;tag:effects"} on a
+ * {@code string_array} tag, for example), the values are not summed or cut to the first: every
+ * value of every entry, each array spread out in order, is written as its own consecutive entry.
+ * {@code set} overwrites from {@code index} on, {@code add} inserts them at {@code index} (or
+ * appends them). An empty array writes nothing. Single entries of an array are read with
+ * {@code tag:TAG_ID:I}, their count with {@code tag:TAG_ID:size}.
  * {@code index} and every value may be a placeholder, e.g. {@code index: "marked:0;tag:layer_count"}.
  * Colours accept {@code R,G,B}, {@code #RRGGBB} or an RGB integer (what colour tags store).
  * <p>
@@ -61,32 +67,29 @@ public class CMDStep extends OutputStep {
         switch (cmdType) {
             case FLOAT: {
                 List<Float> list = new ArrayList<>(cmd.getFloats());
-                edit(list, operation, i, padValue(cmdType, Float.class), () -> {
-                    float sum = 0;
-                    for (String v : requireValues()) sum += PlaceholderParser.resolveFloat(v, stepData, "float value");
-                    return sum;
-                });
+                editAll(list, operation, i, padValue(cmdType, Float.class),
+                        () -> entries(stepData, (v, src) -> PlaceholderParser.toFloat(v, src, "float value"), true));
                 cmd.setFloats(list);
                 break;
             }
             case STRING: {
                 List<String> list = new ArrayList<>(cmd.getStrings());
-                edit(list, operation, i, padValue(cmdType, String.class),
-                        () -> PlaceholderParser.resolve(requireValues().get(0), stepData));
+                editAll(list, operation, i, padValue(cmdType, String.class),
+                        () -> entries(stepData, (v, src) -> v, false));
                 cmd.setStrings(list);
                 break;
             }
             case BOOLEAN: {
                 List<Boolean> list = new ArrayList<>(cmd.getFlags());
-                edit(list, operation, i, padValue(cmdType, Boolean.class),
-                        () -> PlaceholderParser.resolveBoolean(requireValues().get(0), stepData, "boolean value"));
+                editAll(list, operation, i, padValue(cmdType, Boolean.class),
+                        () -> entries(stepData, (v, src) -> PlaceholderParser.toBoolean(v, src, "boolean value"), false));
                 cmd.setFlags(list);
                 break;
             }
             case COLOR: {
                 List<Color> list = new ArrayList<>(cmd.getColors());
-                edit(list, operation, i, padValue(cmdType, Color.class),
-                        () -> PlaceholderParser.resolveColor(requireValues().get(0), stepData, "color value"));
+                editAll(list, operation, i, padValue(cmdType, Color.class),
+                        () -> entries(stepData, (v, src) -> PlaceholderParser.toColor(v, src, "color value"), false));
                 cmd.setColors(list);
                 break;
             }
@@ -101,6 +104,45 @@ public class CMDStep extends OutputStep {
     /** Produces the value a {@code set} or {@code add} writes; only called when one is needed. */
     public interface ValueSupplier<T> {
         T get() throws OutputException;
+    }
+
+    /** Turns one resolved value into a list entry; {@code source} is the value as the file wrote it. */
+    public interface Converter<T> {
+        T convert(String resolved, String source) throws OutputException;
+    }
+
+    /** One configured value after its placeholder was read: the text the file wrote and what it stands for. */
+    record Entry(String source, PlaceholderParser.Resolved resolved) {}
+
+    /** Reads every configured value once, then works out what to write. */
+    private <T> List<T> entries(StepData stepData, Converter<T> converter, boolean sumNumbers) throws OutputException {
+        List<Entry> entries = new ArrayList<>();
+        for (String v : requireValues()) entries.add(new Entry(v, PlaceholderParser.resolveValues(v, stepData)));
+        return combine(entries, converter, sumNumbers);
+    }
+
+    /**
+     * What a {@code set} or {@code add} writes, in order. With an array among the entries, every
+     * value of every entry (arrays spread out) is its own entry. Otherwise one value: the sum of all
+     * entries for floats ({@code sumNumbers}), the first entry for the other kinds.
+     */
+    static <T> List<T> combine(List<Entry> entries, Converter<T> converter, boolean sumNumbers) throws OutputException {
+        boolean spread = false;
+        for (Entry e : entries) spread |= e.resolved().array();
+        if (spread) {
+            List<T> out = new ArrayList<>();
+            for (Entry e : entries) {
+                for (String v : e.resolved().values()) out.add(converter.convert(v, e.source()));
+            }
+            return out;
+        }
+        if (sumNumbers) {
+            float sum = 0;
+            for (Entry e : entries) sum += PlaceholderParser.toFloat(e.resolved().values().get(0), e.source(), "float value");
+            return List.of(converter.convert(String.valueOf(sum), String.valueOf(sum)));
+        }
+        Entry first = entries.get(0);
+        return List.of(converter.convert(first.resolved().values().get(0), first.source()));
     }
 
     /**
@@ -119,17 +161,26 @@ public class CMDStep extends OutputStep {
     }
 
     /**
-     * Applies {@code operation} to {@code list} in place. {@code index} is 0-based, or null when the
-     * step gave none. A list shorter than the index (an empty one, for an item without custom model
-     * data) is first padded with {@code filler}, so {@code set} and {@code add} always land on
-     * {@code index}; {@code remove} of an entry that isn't there changes nothing.
+     * Applies {@code operation} to {@code list} in place with a single value. {@code index} is
+     * 0-based, or null when the step gave none. A list shorter than the index (an empty one, for an
+     * item without custom model data) is first padded with {@code filler}, so {@code set} and
+     * {@code add} always land on {@code index}; {@code remove} of an entry that isn't there changes nothing.
      */
     static <T> void edit(List<T> list, Operation operation, Integer index, T filler, ValueSupplier<T> value) throws OutputException {
+        editAll(list, operation, index, filler, () -> List.of(value.get()));
+    }
+
+    /**
+     * Like {@link #edit}, with any number of values written as consecutive entries: {@code set}
+     * overwrites {@code index}, {@code index + 1}, ... (padding first, growing the list as needed),
+     * {@code add} inserts them in order at {@code index}, or appends them. No values changes nothing.
+     */
+    static <T> void editAll(List<T> list, Operation operation, Integer index, T filler, ValueSupplier<List<T>> values) throws OutputException {
         if (index == null) {
             if (operation != Operation.ADD) {
                 throw new OutputException("'" + operation.name().toLowerCase() + "' needs an 'index'");
             }
-            list.add(value.get());
+            list.addAll(values.get());
             return;
         }
         if (index < 0) {
@@ -137,15 +188,17 @@ public class CMDStep extends OutputStep {
         }
         switch (operation) {
             case SET: {
-                T v = value.get();
-                pad(list, index + 1, filler);
-                list.set(index, v);
+                List<T> vs = values.get();
+                if (vs.isEmpty()) break;
+                pad(list, index + vs.size(), filler);
+                for (int k = 0; k < vs.size(); k++) list.set(index + k, vs.get(k));
                 break;
             }
             case ADD: {
-                T v = value.get();
+                List<T> vs = values.get();
+                if (vs.isEmpty()) break;
                 pad(list, index, filler);
-                list.add(index, v);
+                list.addAll(index, vs);
                 break;
             }
             case REMOVE: {
