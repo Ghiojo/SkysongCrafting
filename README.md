@@ -68,6 +68,7 @@ public void onCraft(CraftFinishedEvent event) {
 | `SkysongCraftingApi` | Entry point: `SkysongCraftingApi.get()`, `apiVersion()` (`1.2.0`), `workstations()`, `recipes()`, `recipeTags()` |
 | `CraftFinishedEvent` | A craft finished: after the ingredients were consumed and the results placed. Player, `WorkstationInfo`, `RecipeInfo`, results (placed stacks), ingredients (copies as they were before the craft), `getYield()` (per result: base amount, final amount, output tags, modifiers applied) and `getRollChanges()` (1.2.0). Not fired for refused crafts |
 | `CraftYieldEvent` | Before anything is consumed: listeners add `percent` / `flat` / `multiply` modifiers or cancel with a message (1.2.0, see below) |
+| `AssemblyCheckEvent` | When an assembly recipe's budgets are checked (button drawn and click): read each `AssemblyBudget` (used, capacity, minimum), `addCapacity(source, budgetId, amount)`, or cancel with a message (1.3.0) |
 | `CraftRollEvent` | Before a random output rolls: listeners change entry weights (`weight` by output tag, `weightOf` by index) and `rolls` (1.2.0, see below) |
 | `RecipeInfo` | A recipe: `id` (its file's path under `recipes/` without extension, e.g. `shaped/iron_sword`), `name` (MiniMessage), `tableType`; 1.2.0: `ownTags()`, `tags()` (with groups), `skillRequirements()` (SkysongStats skill and level ids) |
 | `Recipes` | Read loaded recipes: `byId`, `all`, `withTag`, `withAnyTag`, `withAllTags` (expanded tags). Also a service of its own (1.2.0) |

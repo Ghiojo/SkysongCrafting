@@ -1,0 +1,48 @@
+# An ASSEMBLY recipe takes any mix of items that fit its input roles, in any slot and any order.
+# One file covers every combination, so a dish of 1 to 5 ingredients is one recipe, not hundreds.
+recipe_type: "ASSEMBLY"
+icon: "BOWL"
+table_type: "craftsman"
+sound: "block.campfire.crackle"
+name: "Assembly Recipe"
+output: "basic:basic_output"
+skill_requirements: []
+
+# Optional: when several assembly recipes fit the same grid, higher priority is listed first (default 0).
+# Shaped and shapeless recipes that match always come before assembly recipes.
+priority: 0
+
+# Input roles, checked in this order: every occupied slot goes to the first role that accepts it
+# (and whose 'where' checks pass). A slot no role takes means the recipe doesn't match.
+inputs:
+  vessel:
+    # Crafting ids or #tags (see tags/). Consumption suffixes work as in other recipes:
+    # !keep leaves the item, ^N takes N charges instead of the item.
+    accepts: ["item1!keep"]
+    # How many occupied slots this role takes: a number or a range. Default 1-25.
+    # A stack of several items in one slot is one input and gives up one item.
+    count: 1
+  ingredients:
+    accepts: ["#example_tag"]
+    count: 1-5
+    # Optional: true refuses the same crafting id twice in this role.
+    distinct: true
+    # Optional: checks every input of this role must pass, written like 'conditions' without 'item'.
+    # where:
+    #   - check: "tag:freshness"
+    #     operator: ">"
+    #     value: 0
+
+# Optional budgets: a cost read from each input, summed and compared with a capacity (see docs/RECIPE_FORMAT.md).
+# budgets:
+#   meal_space:
+#     name: "Meal space"
+#     roles: [ingredients]
+#     cost: "tag:meal_space"     # an input without the tag costs default_cost
+#     default_cost: 1
+#     capacity:
+#       skill: cooking
+#       by_level: { unskilled: 1, novice: 2, competent: 3, journeyman: 4, expert: 5 }
+
+# Every input is marked, numbered in grid order (left to right, top to bottom), so 'conditions' and
+# composite outputs read them as marked:0, marked:1...

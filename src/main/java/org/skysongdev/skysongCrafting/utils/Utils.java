@@ -1,7 +1,9 @@
 package org.skysongdev.skysongCrafting.utils;
 
 import org.skysongdev.skysongCrafting.data.MaterialCount;
+import org.bukkit.inventory.Inventory;
 import org.skysongdev.skysongCrafting.data.recipe.RecipeInstance;
+import org.skysongdev.skysongCrafting.data.recipe.assembly.AssemblyRecipeInstance;
 import org.skysongdev.skysongCrafting.data.workstations.Workstation;
 import org.skysongdev.skysongCrafting.data.workstations.WorkstationReference;
 
@@ -14,6 +16,9 @@ public class Utils {
     private static Map<ArrayList<String>, ArrayList<RecipeInstance>> shapedRecipeMap;
     //TODO: When creating the ArrayLists for MaterialCounts, it should make sure the order of the materials is in alphabetical order by ID.
     private static Map<ArrayList<MaterialCount>, ArrayList<RecipeInstance>> shapelessRecipeMap;
+
+    // Assembly recipes, matched by rule; highest priority first, then by id.
+    private static final List<AssemblyRecipeInstance> assemblyRecipes = new ArrayList<>();
 
     //Workstation Types
     private static Map<String, Workstation> workstationTypes;
@@ -38,6 +43,27 @@ public class Utils {
 
     public Map<ArrayList<MaterialCount>, ArrayList<RecipeInstance>> getShapelessRecipeMap() {
         return shapelessRecipeMap;
+    }
+
+    /** Every loaded assembly recipe, highest priority first, then by id. */
+    public List<AssemblyRecipeInstance> getAssemblyRecipes() {
+        return assemblyRecipes;
+    }
+
+    /** Adds an assembly recipe, keeping the list ordered by priority (highest first), then by id. */
+    public void addAssemblyRecipe(AssemblyRecipeInstance recipe) {
+        assemblyRecipes.add(recipe);
+        assemblyRecipes.sort(Comparator.comparingInt(AssemblyRecipeInstance::getPriority).reversed()
+                .thenComparing(AssemblyRecipeInstance::getId));
+    }
+
+    /** The assembly recipes for this station type whose roles the grid fits, in list order. */
+    public List<RecipeInstance> findAssemblyRecipes(String tableType, List<Integer> inputSlots, Inventory inventory) {
+        List<RecipeInstance> found = new ArrayList<>();
+        for (AssemblyRecipeInstance recipe : assemblyRecipes) {
+            if (recipe.isForTable(tableType) && recipe.match(inputSlots, inventory) != null) found.add(recipe);
+        }
+        return found;
     }
 
     public Map<String, ArrayList<String>> getTagMap() {
