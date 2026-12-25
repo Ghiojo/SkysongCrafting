@@ -7,6 +7,9 @@ import org.bukkit.entity.Player;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
 import org.skysongdev.skysongCrafting.api.AssemblyBudget;
+import org.skysongdev.skysongCrafting.data.tiers.TierCheck;
+import org.skysongdev.skysongCrafting.data.tiers.TierLadder;
+import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.skysongdev.skysongCrafting.api.AssemblyCheckEvent;
 import org.skysongdev.skysongCrafting.api.CapacityModifier;
 import org.skysongdev.skysongCrafting.api.WorkstationInfo;
@@ -43,14 +46,16 @@ public class AssemblyRecipeInstance extends RecipeInstance {
     private final List<InputRole> roles;
     private final int priority;
     private final List<Budget> budgets;
+    private final List<TierLadder> tiers;
 
     public AssemblyRecipeInstance(OutputInstance output, Material displayItem, String recipeName, String craftingTableType,
                                   String craftingSound, List<SkillRequirement> skillRequirements, List<InputRole> roles, int priority,
-                                  List<Budget> budgets) {
+                                  List<Budget> budgets, List<TierLadder> tiers) {
         super(output, displayItem, recipeName, craftingTableType, craftingSound, skillRequirements);
         this.roles = List.copyOf(roles);
         this.priority = priority;
         this.budgets = List.copyOf(budgets);
+        this.tiers = List.copyOf(tiers);
     }
 
     public List<Budget> getBudgets() {
@@ -78,12 +83,15 @@ public class AssemblyRecipeInstance extends RecipeInstance {
      * whether the grid fits. Nothing is fired for a recipe without budgets.
      */
     public BudgetCheck checkBudgets(Player player, WorkstationInfo workstation, boolean preview, ArrayList<Integer> inputSlots, Inventory inventory) {
-        if (budgets.isEmpty()) return BudgetCheck.NONE;
+        if (budgets.isEmpty() && tiers.isEmpty()) return BudgetCheck.NONE;
         AssemblyMatcher.Assignment assignment = match(inputSlots, inventory);
         if (assignment == null) {
             return new BudgetCheck(List.of(), List.of("the items in the grid no longer fit this recipe"), null, List.of());
         }
         ArrayList<MarkedItem> marked = collectMarkedItems(inputSlots, inventory);
+        List<String> tierFailures = tierFailures(player, marked);
+        if (!tierFailures.isEmpty()) return new BudgetCheck(List.of(), tierFailures, null, List.of());
+        if (budgets.isEmpty()) return BudgetCheck.NONE;
         StepData data = new StepData(marked, null, new ArrayList<>());
         List<Integer> occupied = assignment.occupiedSlots();
 
@@ -137,6 +145,29 @@ public class AssemblyRecipeInstance extends RecipeInstance {
         } catch (OutputException e) {
             return budget.defaultCost();
         }
+    }
+
+    /** One line per input the player's skill levels don't reach, by the recipe's tier ladders. */
+    private List<String> tierFailures(Player player, List<MarkedItem> marked) {
+        if (tiers.isEmpty()) return List.of();
+        Skills skills = SkysongApis.stats().skills();
+        List<SkillLevel> levels = skills.levels();
+        Optional<CharacterId> character = SkysongApis.stats().profiles().active(player.getUniqueId());
+        List<TierCheck.Input> inputs = new ArrayList<>();
+        for (MarkedItem item : marked) {
+            ItemStack stack = item.getItemStack();
+            inputs.add(new TierCheck.Input(PlainTextComponentSerializer.plainText().serialize(stack.effectiveName()),
+                    SkysongApis.craftingId(stack),
+                    tag -> SkysongApis.items().tags().getString(stack, tag).orElse(null)));
+        }
+        return TierCheck.failures(tiers, inputs, levels.stream().map(SkillLevel::id).toList(),
+                skillId -> character.flatMap(c -> skills.find(skillId).flatMap(skill -> skills.level(c, skill))).map(SkillLevel::id).orElse(null),
+                levelId -> levels.stream().filter(l -> l.id().equalsIgnoreCase(levelId)).map(SkillLevel::name).findFirst().orElse(levelId),
+                skillId -> skills.find(skillId).map(Skill::name).orElse(skillId));
+    }
+
+    public List<TierLadder> getTiers() {
+        return tiers;
     }
 
     /** The recipe's capacity for this player: fixed, or the value for their level in the capacity's skill. */

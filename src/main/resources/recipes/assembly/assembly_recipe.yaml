@@ -44,5 +44,9 @@ inputs:
 #       skill: cooking
 #       by_level: { unskilled: 1, novice: 2, competent: 3, journeyman: 4, expert: 5 }
 
+# Optional tier ladders (files in tiers/, by name): every input must be at or below the player's level
+# in the ladder's skill.
+# tiers: ["example_tiers"]
+
 # Every input is marked, numbered in grid order (left to right, top to bottom), so 'conditions' and
 # composite outputs read them as marked:0, marked:1...

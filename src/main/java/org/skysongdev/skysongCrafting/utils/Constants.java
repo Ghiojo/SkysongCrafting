@@ -19,6 +19,8 @@ public abstract class Constants {
     public static final Path RESOURCES_PATH = Path.of(getPlugin(SkysongCrafting.class).getDataFolder().getPath());
     public static final Path OUTPUT_PATH = RESOURCES_PATH.resolve("output");
     public static final Path TAGS_PATH = RESOURCES_PATH.resolve("tags");
+    /** Tier ladders: which skill level each ingredient needs, shared by assembly recipes. */
+    public static final Path TIERS_PATH = RESOURCES_PATH.resolve("tiers");
     public static final Path RECIPES_PATH = RESOURCES_PATH.resolve("recipes");
     public static final Path WORKSTATIONS_PATH = RESOURCES_PATH.resolve("workstations.yml");
     /** Optional: recipe tag groups and tags by recipe id. */

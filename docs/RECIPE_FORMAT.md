@@ -163,6 +163,33 @@ budgets:
 - Other plugins can change a capacity or refuse the craft through `AssemblyCheckEvent` (see the README); their labels
   are shown on the button.
 
+### Tier ladders
+
+A tier ladder says which skill level each ingredient needs. It is a file in `tiers/`, named by its file
+name, and any number of assembly recipes can use it:
+
+```yaml
+# tiers/cooking_ingredients.yml
+skill: cooking                 # SkysongStats skill id or alias
+unlisted: allow                # allow (default): items no tier lists need nothing; deny: they can't be used
+tiers:                         # skills.yml level ids or names, any order (sorted by skills.yml)
+  novice: ["#novice_ingredients"]
+  expert: ["#expert_ingredients", "saffron"]
+```
+
+```yaml
+# in an assembly recipe
+tiers: ["cooking_ingredients"]
+```
+
+- Each input needs the level of the lowest tier that lists it (an item in two tiers is logged).
+- Instead of `tiers`, `source: "tag:ingredient_tier"` reads each item's level id from a SkysongItems string
+  tag; an item without the tag counts as unlisted.
+- When a player's level is too low, the craft button turns yellow and names each item, such as
+  `Saffron needs Expert Cooking`; clicking re-checks. A player with no active character has no level.
+- A broken ladder file is logged and not loaded, and every recipe naming it is not loaded either, so no
+  ingredient is ever left ungated by mistake.
+
 ## Conditions
 
 Any recipe may add requirements on its marked ingredients, checked when the craft button is drawn
