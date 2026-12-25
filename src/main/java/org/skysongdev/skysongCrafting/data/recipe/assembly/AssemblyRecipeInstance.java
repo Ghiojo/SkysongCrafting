@@ -244,7 +244,7 @@ public class AssemblyRecipeInstance extends RecipeInstance {
         if (assignment == null) return marked;
         int index = 0;
         for (int slot : assignment.occupiedSlots()) {
-            marked.add(new MarkedItem(index++, inventory.getItem(inputSlots.get(slot)).clone()));
+            marked.add(new MarkedItem(index++, inventory.getItem(inputSlots.get(slot)).clone(), roles.get(assignment.roleOf(slot)).name()));
         }
         return marked;
     }

@@ -4,7 +4,11 @@ import org.bukkit.Color;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.inventory.meta.components.CustomModelDataComponent;
+import org.skysongdev.skysongCrafting.api.AssemblyBudget;
+import org.skysongdev.skysongCrafting.data.MarkedItem;
+import org.skysongdev.skysongCrafting.data.output.MissingTagException;
 import org.skysongdev.skysongCrafting.data.output.OutputException;
+import org.skysongdev.skysongCrafting.data.recipe.assembly.Budget;
 import org.skysongdev.skysongCrafting.data.output.data.StepData;
 import org.skysongdev.skysongCrafting.data.output.steps.CMDStep;
 import org.skysongdev.skysongCrafting.utils.SkysongApis;
@@ -24,6 +28,10 @@ import java.util.UUID;
  * <pre>
  *   reference:  marked:N   (the N-th marked item, counting from 0)
  *               pivot      (the item currently being edited)
+ *               role:NAME:N  (the N-th item the assembly role NAME took)
+ *               marked:* | role:NAME:*  every such item: the data of each, gathered into one array
+ *                          (an array tag adds all its values; an item without the tag adds nothing)
+ *               budget:ID  an assembly budget; data is used, capacity, left or minimum
  *   data:       tag:TAG_ID             value of a SkysongItems tag on that item; for an array
  *                                      tag every value (see {@link #resolveValues}), which a
  *                                      single-value read joins with ", "
@@ -85,6 +93,8 @@ public final class PlaceholderParser {
         String[] dataParts = data.split(":");
         String dataType = dataParts[0].trim().toLowerCase();
 
+        if (reference.toLowerCase().startsWith("budget:")) return single(budgetValue(reference, data, stepData));
+        if (MarkedSelection.isGather(reference)) return gather(reference, data, stepData);
         if (dataType.equals("uuid")) {
             return single(UUID.randomUUID().toString());
         }
@@ -119,7 +129,7 @@ public final class PlaceholderParser {
                     default -> throw new OutputException("tag '" + tagId + "' has a type placeholders cannot read (" + type.get() + ")");
                 };
                 if (tagValue.isEmpty()) {
-                    throw new OutputException("item referenced by '" + reference + "' has no '" + tagId + "' tag");
+                    throw new MissingTagException("item referenced by '" + reference + "' has no '" + tagId + "' tag");
                 }
                 return single(String.valueOf(tagValue.get()));
             }
@@ -167,9 +177,54 @@ public final class PlaceholderParser {
                 }
                 return stepData.getMarkedItems().get(index).getItemStack();
             }
+            case "role": {
+                int index = MarkedSelection.select(reference, roles(stepData)).get(0);
+                return stepData.getMarkedItems().get(index).getItemStack();
+            }
             default:
-                throw new OutputException("unknown reference '" + reference + "' (expected marked:N or pivot)");
+                throw new OutputException("unknown reference '" + reference + "' (expected marked:N, role:NAME:N, pivot or budget:ID)");
         }
+    }
+
+    /**
+     * {@code marked:*;DATA} or {@code role:NAME:*;DATA}: DATA read from each of those items, in marked order,
+     * as one array. An array tag adds all its values; an item without a single-value tag adds nothing.
+     */
+    private static Resolved gather(String reference, String data, StepData stepData) throws OutputException {
+        List<String> values = new ArrayList<>();
+        for (int index : MarkedSelection.select(reference, roles(stepData))) {
+            try {
+                values.addAll(resolveValues("marked:" + index + ";" + data, stepData).values());
+            } catch (MissingTagException e) {
+                // gathering: an item without the tag contributes nothing
+            }
+        }
+        return new Resolved(values, true);
+    }
+
+    private static List<String> roles(StepData stepData) {
+        List<String> roles = new ArrayList<>();
+        for (MarkedItem marked : stepData.getMarkedItems()) roles.add(marked.getRole());
+        return roles;
+    }
+
+    /** {@code budget:ID;used | capacity | left | minimum}: the assembly craft's budget, as checked before the craft. */
+    private static String budgetValue(String reference, String data, StepData stepData) throws OutputException {
+        String id = reference.substring(reference.indexOf(':') + 1).trim();
+        AssemblyBudget budget = stepData.getBudgets().get(id);
+        if (budget == null) {
+            throw new OutputException(stepData.getBudgets().isEmpty()
+                    ? "'" + reference + "' needs an assembly recipe with budgets"
+                    : "this recipe has no budget '" + id + "' (it has " + stepData.getBudgets().keySet() + ")");
+        }
+        double value = switch (data.toLowerCase()) {
+            case "used" -> budget.used();
+            case "capacity" -> budget.capacity();
+            case "left" -> budget.capacity() - budget.used();
+            case "minimum" -> budget.minimum();
+            default -> throw new OutputException("'" + reference + ";" + data + "' must read used, capacity, left or minimum");
+        };
+        return Budget.number(value);
     }
 
     // ---- typed helpers used by the steps ----

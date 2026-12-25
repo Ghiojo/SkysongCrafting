@@ -335,6 +335,7 @@ public abstract class AbstractWorkbench implements InventoryHolder {
 
         RecipeInfo recipeInfo = recipe.toInfo();
         WorkstationInfo workstationInfo = reference == null ? null : reference.toInfo();
+        List<org.skysongdev.skysongCrafting.api.AssemblyBudget> budgets = List.of();
         if(recipe instanceof AssemblyRecipeInstance assembly){
             AssemblyRecipeInstance.BudgetCheck check = assembly.checkBudgets(player, workstationInfo, false, inputSlotReferences, inventory);
             if(!check.passed()){
@@ -343,6 +344,7 @@ public abstract class AbstractWorkbench implements InventoryHolder {
                 player.sendMessage(SkysongCrafting.GetMM().deserialize(PLUGIN_TAG + "<red>Could not craft: <gray>").append(reason));
                 return;
             }
+            budgets = check.budgets();
         }
         ArrayList<MarkedItem> markedItems = recipe.collectMarkedItems(inputSlotReferences, inventory);
 
@@ -355,7 +357,7 @@ public abstract class AbstractWorkbench implements InventoryHolder {
                 rollChanges = plan.applied();
                 produced = random.roll(plan);
             } else {
-                produced = recipe.getResults().getOutput(markedItems);
+                produced = recipe.getResults().getOutput(markedItems, budgets);
             }
         } catch (OutputException e) {
             player.sendMessage(SkysongCrafting.GetMM().deserialize(PLUGIN_TAG + "<red>Could not craft: <gray>" + e.getMessage()));
