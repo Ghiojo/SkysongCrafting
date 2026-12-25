@@ -1,7 +1,7 @@
 # Recipe files
 
 Recipes decide **whether the grid matches**. Outputs (see `COMPOSITE_FORMAT.md`) decide **what
-comes out**. Recipe files live in `plugins/SkysongCrafting/recipes/<shaped|shapeless|smelting>/`
+comes out**. Recipe files live in `plugins/SkysongCrafting/recipes/<shaped|shapeless|smelting|assembly>/`
 with a `.yml` or `.yaml` extension; the folder is only for organisation, the `recipe_type` key
 decides how the file is read.
 
@@ -9,7 +9,7 @@ decides how the file is read.
 
 | Key | Meaning |
 |---|---|
-| `recipe_type` | `SHAPED`, `SHAPELESS`, `SHAPED_MARKING`, `SHAPELESS_MARKING` |
+| `recipe_type` | `SHAPED`, `SHAPELESS`, `SHAPED_MARKING`, `SHAPELESS_MARKING`, `ASSEMBLY` (see [Assembly recipes](#assembly-recipes)) |
 | `icon` | Material shown on the craft button |
 | `name` | Recipe name on the craft button (MiniMessage) |
 | `table_type` | Key of the workstation (from `workstations.yml`) this recipe can be crafted on, or `ANY` |
@@ -84,6 +84,56 @@ marking_pattern: [ true, false ]   # shapeless: parallel to inputs
 
 Marked items are numbered `0, 1, 2…` in grid order, counting only marked slots. A composite
 template refers to them as `marked:0`, `marked:1`, …
+
+## Assembly recipes
+
+`recipe_type: ASSEMBLY` matches by rules instead of one exact pattern: any grid whose items all fit the
+recipe's **input roles**, in any slot and any order. One file covers every combination, such as a dish of any
+1 to 5 cooking ingredients. Put them in `recipes/assembly/` (created on startup if missing).
+
+```yaml
+recipe_type: ASSEMBLY
+name: "<gold>Cook a dish"
+icon: BOWL
+table_type: cooking_table
+output: "composite:cooked_dish"
+priority: 0                      # optional; higher is listed first among assembly recipes
+inputs:
+  vessel:
+    accepts: ["wooden_bowl"]
+    count: 1
+  ingredients:
+    accepts: ["#cooking_ingredients"]
+    count: 1-5
+    distinct: true
+    where:
+      - check: "tag:freshness"
+        operator: ">"
+        value: 0
+```
+
+| Role key | Meaning |
+|---|---|
+| `accepts` | Crafting ids or `#tags`. Consumption suffixes work as above (`pot!keep`, `knife^1`); counts (`*2`) don't, use `count` |
+| `count` | How many occupied slots the role takes: `1`, `"1-5"`. Default 1 to 25. `0-1` makes the role optional |
+| `distinct` | Optional, default `false`: `true` refuses the same crafting id twice in this role |
+| `where` | Optional checks every input of the role must pass, written like `conditions` without `item` |
+
+How a grid is matched:
+
+1. Shaped and shapeless recipes are looked up first, exactly as before, and are listed first on the arrows.
+2. Then, for each assembly recipe whose `table_type` is this station or `ANY`, every occupied slot goes to the
+   **first role in file order** that accepts its id and whose `where` checks pass. A slot no role takes, or an item
+   without a crafting id, means no match.
+3. It matches when every role's count is inside its range. Matches are listed by `priority` (highest first), then id.
+
+A role counts occupied slots, not items: a stack of five carrots in one slot is one input and gives up one
+carrot, the same as consumption everywhere else. Two roles that accept the same id get a load warning, since file
+order then decides which role takes it.
+
+Every input is marked, numbered in grid order (left to right, top to bottom), so `conditions` and composite
+outputs read them as `marked:0`, `marked:1`, … without a `marking_pattern`. The grid is checked again when the
+craft button is clicked; if it no longer fits, the craft is refused and nothing is consumed.
 
 ## Conditions
 

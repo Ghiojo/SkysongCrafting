@@ -11,6 +11,9 @@ import org.skysongdev.skysongCrafting.data.MaterialCount;
 import org.skysongdev.skysongCrafting.data.item.TemplateItem;
 import org.skysongdev.skysongCrafting.data.output.*;
 import org.skysongdev.skysongCrafting.data.recipe.*;
+import org.skysongdev.skysongCrafting.data.recipe.assembly.AssemblyRecipeInstance;
+import org.skysongdev.skysongCrafting.data.recipe.assembly.AssemblyRecipeParser;
+import org.skysongdev.skysongCrafting.data.recipe.assembly.InputRole;
 import org.skysongdev.skysongCrafting.data.tags.RecipeCatalog;
 import org.skysongdev.skysongCrafting.data.tags.RecipeTagIndex;
 import org.skysongdev.skysongCrafting.data.yield.YieldMode;
@@ -136,9 +139,12 @@ public class YamlParsingUtils {
             case "SHAPELESS_MARKING":
                 registered = registerShapeless(file, yaml, output, icon, name, tableType, sound, skillRequirements, conditions, readMarkingPattern(yaml));
                 break;
+            case "ASSEMBLY":
+                registered = registerAssembly(file, yaml, output, icon, name, tableType, sound, skillRequirements, conditions);
+                break;
             default:
                 SkysongCrafting.Instance().getLogger().warning("Recipe " + file.getName() + " has unknown recipe_type '" + recipeType
-                        + "' (expected SHAPED, SHAPELESS, SHAPED_MARKING or SHAPELESS_MARKING). Recipe not loaded.");
+                        + "' (expected SHAPED, SHAPELESS, SHAPED_MARKING, SHAPELESS_MARKING or ASSEMBLY). Recipe not loaded.");
                 return;
         }
         if(registered.isEmpty()) return;
@@ -290,6 +296,24 @@ public class YamlParsingUtils {
             registered.add(recipe);
         }
         return registered;
+    }
+
+    /**
+     * Registers an assembly recipe: one instance, matched by its {@code inputs} roles instead of a key.
+     * @return the instance registered; empty when the recipe was not loaded
+     */
+    private static List<RecipeInstance> registerAssembly(File file, YamlConfiguration yaml, OutputInstance output, Material icon, String name,
+                                                         String tableType, String sound, List<SkillRequirement> skillRequirements,
+                                                         List<RecipeCondition> conditions){
+        List<InputRole> roles = AssemblyRecipeParser.parseRoles(yaml.getConfigurationSection("inputs"), Instance().getTagMap(),
+                file.getName(), SkysongCrafting.Instance().getLogger()::warning);
+        if(roles == null) return List.of(); // already warned
+        AssemblyRecipeInstance recipe = new AssemblyRecipeInstance(output, icon, name, tableType, sound, skillRequirements,
+                roles, yaml.getInt("priority", 0));
+        recipe.setConditions(conditions);
+        recipe.setId(recipeId(RECIPES_PATH, file.toPath()));
+        Instance().addAssemblyRecipe(recipe);
+        return List.of(recipe);
     }
 
     /**

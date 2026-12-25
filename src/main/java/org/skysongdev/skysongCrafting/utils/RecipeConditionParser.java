@@ -48,6 +48,31 @@ public final class RecipeConditionParser {
         return conditions;
     }
 
+    /**
+     * Reads per-input checks, such as an assembly role's {@code where}: the same entries as {@code conditions}
+     * but without {@code item}, since each check is about the one input being looked at ({@code marked:0}).
+     *
+     * @param context names the file and role in warnings, e.g. {@code Recipe stew.yml: input role 'ingredients'}
+     * @return the checks (empty when there are none), or {@code null} after a warning when any is malformed
+     */
+    public static List<RecipeCondition> parseWhere(List<Map<?, ?>> entries, String context, Consumer<String> warnings) {
+        List<RecipeCondition> checks = new ArrayList<>();
+        for (int i = 0; i < entries.size(); i++) {
+            Map<Object, Object> entry = new java.util.HashMap<>(entries.get(i));
+            if (entry.containsKey("item")) {
+                warnings.accept(context + ", where " + (i + 1) + ": 'item' isn't used here; each check is about the input itself.");
+            }
+            entry.put("item", "marked:0");
+            try {
+                checks.add(parseEntry(entry));
+            } catch (ParseException e) {
+                warnings.accept(context + ", where " + (i + 1) + ": " + e.getMessage() + ".");
+                return null;
+            }
+        }
+        return checks;
+    }
+
     private static RecipeCondition parseEntry(Map<?, ?> entry) throws ParseException {
         String item = require(entry, "item", "e.g. marked:0");
         String check = require(entry, "check", "e.g. tag:layer_count, material, amount");

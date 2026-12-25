@@ -49,6 +49,8 @@ public class SmeltingGUI extends AbstractWorkbench{
         foundRecipes.clear();
         boolean didInputChange = ScanAndUpdateInputSlot();
         CheckForSmeltingRecipes();
+        // Assembly recipes come after the exact ones, so the arrows show those first.
+        foundRecipes.addAll(Utils.Instance().findAssemblyRecipes(type, inputSlotReferences, inventory));
         if(didInputChange)
             recipeIndex = 0;
         UpdateRecipeDisplay(player);
