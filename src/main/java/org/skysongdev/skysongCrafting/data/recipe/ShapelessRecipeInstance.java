@@ -25,6 +25,11 @@ public class ShapelessRecipeInstance extends RecipeInstance{
         this.rulesById = rulesById == null ? new HashMap<>() : rulesById;
     }
 
+    /** The consumption rule for an ingredient id (consume one when it has no suffix). */
+    protected ConsumptionRule ruleForId(String id) {
+        return id == null ? ConsumptionRule.CONSUME_ONE : rulesById.getOrDefault(id.toLowerCase(Locale.ROOT), ConsumptionRule.CONSUME_ONE);
+    }
+
     @Override
     public void ConsumeMaterials(ArrayList<Integer> inputSlots, Inventory inventory) {
         if (inputSlots == null || inventory == null) return;

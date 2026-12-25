@@ -16,6 +16,9 @@ public abstract class Constants {
     /** The SkysongItems string tag that holds an item's ingredient id, lowercase. */
     public static final String CRAFTING_KEY_STRING = SkysongCrafting.Instance().getConfig().getString("crafting_key", "material_id").toLowerCase(java.util.Locale.ROOT);
 
+    /** The SkysongItems string_array tag the constituents step writes (registered by SkysongCrafting). */
+    public static final String CONSTITUENTS_KEY = SkysongCrafting.Instance().getConfig().getString("constituents_key", "constituents").toLowerCase(java.util.Locale.ROOT);
+
     public static final Path RESOURCES_PATH = Path.of(getPlugin(SkysongCrafting.class).getDataFolder().getPath());
     public static final Path OUTPUT_PATH = RESOURCES_PATH.resolve("output");
     public static final Path TAGS_PATH = RESOURCES_PATH.resolve("tags");

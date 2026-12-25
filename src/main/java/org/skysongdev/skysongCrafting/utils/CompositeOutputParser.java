@@ -75,6 +75,12 @@ public final class CompositeOutputParser {
     private static OutputStep parseStep(Map<?, ?> raw) throws ParseException {
         String type = requireString(raw, "type").toLowerCase();
         switch (type) {
+            case "constituents": {
+                Constituents.From from = raw.get("from") == null ? Constituents.From.CONSUMED : requireEnum(raw, "from", Constituents.From.class);
+                Constituents.Nested nested = raw.get("nested") == null ? Constituents.Nested.FLATTEN : requireEnum(raw, "nested", Constituents.Nested.class);
+                ConstituentsStep.Operation op = raw.get("operation") == null ? ConstituentsStep.Operation.SET : requireEnum(raw, "operation", ConstituentsStep.Operation.class);
+                return new ConstituentsStep(from, nested, op, new java.util.LinkedHashSet<>(stringList(raw, "roles")));
+            }
             case "fetch": {
                 FetchStep.FetchType fetchType = requireEnum(raw, "fetch_type", FetchStep.FetchType.class);
                 String fetchId = requireString(raw, "fetch_id");
@@ -186,7 +192,7 @@ public final class CompositeOutputParser {
                 return new SaveStep(amount);
             }
             default:
-                throw new ParseException("unknown step type '" + type + "' (expected fetch, tag, trait, lore, charges, hp, transform, timers, cmd, blend or save)");
+                throw new ParseException("unknown step type '" + type + "' (expected fetch, tag, constituents, trait, lore, charges, hp, transform, timers, cmd, blend or save)");
         }
     }
 

@@ -562,4 +562,24 @@ class CompositeOutputParserTest {
                 """));
         assertTrue(onlyWarning().contains("'joined'"), warnings.toString());
     }
+
+    @Test
+    void constituentsStepLoadsWithDefaultsAndRefusesUnknownValues() {
+        CompositeOutput output = parseStep("""
+                - type: constituents
+                - type: constituents
+                  from: all
+                  nested: keep
+                  operation: add
+                  roles: [ingredients]
+                """);
+        assertNotNull(output, warnings.toString());
+        assertEquals("constituents", output.getSteps().get(1).getType());
+        assertEquals("constituents", output.getSteps().get(2).getType());
+        assertNull(parseStep("""
+                - type: constituents
+                  from: costs
+                """));
+        assertTrue(onlyWarning().contains("'from'"), warnings.toString());
+    }
 }

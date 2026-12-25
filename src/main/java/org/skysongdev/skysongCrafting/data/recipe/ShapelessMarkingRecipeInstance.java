@@ -39,7 +39,7 @@ public class ShapelessMarkingRecipeInstance extends ShapelessRecipeInstance {
 
             for (int i = 0; i < materialConsumption.size() && i < materialMarks.size(); i++) {
                 if (materialMarks.get(i) && craftingId.equalsIgnoreCase(materialConsumption.get(i).getId())) {
-                    markedItems.add(new MarkedItem(j, item.clone()));
+                    markedItems.add(new MarkedItem(j, item.clone()).withRule(ruleForId(craftingId)));
                     j++;
                     break;
                 }

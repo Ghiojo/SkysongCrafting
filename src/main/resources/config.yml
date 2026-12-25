@@ -8,6 +8,10 @@ database:
 # SkysongItems tag whose value identifies an ingredient in recipe patterns.
 crafting_key: "material_id"
 
+# SkysongItems string_array tag that the 'constituents' composite step fills with the crafting ids of a
+# craft's inputs. SkysongCrafting registers it with SkysongItems.
+constituents_key: "constituents"
+
 # Safety rules for plugins that change how much a craft makes (CraftYieldEvent).
 # A result no plugin changes always gives exactly what the recipe says.
 yield:
