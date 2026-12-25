@@ -121,6 +121,7 @@ public final class SkysongCrafting extends JavaPlugin {
     public void InitializeFiles(){
         loadYieldSettings();
         YamlParsingUtils.InstanceTags();
+        YamlParsingUtils.loadTierLadders();
         YamlParsingUtils.initializeWorkbenches();
         initializeRecipes();
     }
@@ -222,6 +223,7 @@ public final class SkysongCrafting extends JavaPlugin {
         String[] prefixes = new String[] {
                 "output/",
                 "tags/",
+                "tiers/",
                 "recipes/",
                 "workstations.yml",
                 "recipe_tags.yml"

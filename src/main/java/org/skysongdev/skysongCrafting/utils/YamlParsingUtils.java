@@ -1,5 +1,7 @@
 package org.skysongdev.skysongCrafting.utils;
 
+import org.skysongdev.skysongCrafting.data.tiers.TierLadder;
+import org.skysongdev.skysongCrafting.data.tiers.TierLadderParser;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.configuration.file.YamlConfiguration;
@@ -89,6 +91,33 @@ public class YamlParsingUtils {
             default -> {
                 return null;
             }
+        }
+    }
+
+    /**
+     * Loads tiers/*.yml (after the ingredient tags, which ladders may list). A broken file is skipped with a
+     * warning; recipes that name it are then not loaded.
+     */
+    public static void loadTierLadders(){
+        Instance().getTierLadders().clear();
+        File folder = TIERS_PATH.toFile();
+        if(!folder.isDirectory() && !folder.mkdirs()){
+            SkysongCrafting.Instance().getLogger().warning("Could not create the tiers folder.");
+            return;
+        }
+        File[] files = folder.listFiles();
+        if(files == null) return;
+        Arrays.sort(files);
+        List<String> levelOrder = SkysongApis.stats().skills().levels().stream()
+                .map(org.skysongdev.skysongstats.api.SkillLevel::id).toList();
+        for(File file : files){
+            String fileName = file.getName();
+            String lower = fileName.toLowerCase(Locale.ROOT);
+            if(!file.isFile() || !(lower.endsWith(".yml") || lower.endsWith(".yaml"))) continue;
+            String id = fileName.substring(0, fileName.lastIndexOf('.'));
+            TierLadder ladder = TierLadderParser.parse(id, YamlConfiguration.loadConfiguration(file), skillLookup(), levelOrder,
+                    Instance().getTagMap(), SkysongApis.items().tags()::exists, SkysongCrafting.Instance().getLogger()::warning);
+            if(ladder != null) Instance().getTierLadders().put(id, ladder);
         }
     }
 
@@ -326,8 +355,18 @@ public class YamlParsingUtils {
         List<Budget> budgets = BudgetParser.parse(yaml.getConfigurationSection("budgets"), roleNames, skillLookup(),
                 SkysongApis.items().tags()::exists, file.getName(), SkysongCrafting.Instance().getLogger()::warning);
         if(budgets == null) return List.of(); // already warned
+        List<TierLadder> tiers = new ArrayList<>();
+        for(String ladderId : yaml.getStringList("tiers")){
+            TierLadder ladder = Instance().getTierLadders().get(ladderId.trim());
+            if(ladder == null){
+                SkysongCrafting.Instance().getLogger().warning("Recipe " + file.getName() + ": 'tiers' names '" + ladderId
+                        + "', but tiers/ has no loaded ladder with that name. Recipe not loaded.");
+                return List.of();
+            }
+            tiers.add(ladder);
+        }
         AssemblyRecipeInstance recipe = new AssemblyRecipeInstance(output, icon, name, tableType, sound, skillRequirements,
-                roles, yaml.getInt("priority", 0), budgets);
+                roles, yaml.getInt("priority", 0), budgets, tiers);
         recipe.setConditions(conditions);
         recipe.setId(recipeId(RECIPES_PATH, file.toPath()));
         Instance().addAssemblyRecipe(recipe);

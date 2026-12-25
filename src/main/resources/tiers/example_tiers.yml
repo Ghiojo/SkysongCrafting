@@ -1,0 +1,21 @@
+# A tier ladder: which skill level each ingredient needs. Assembly recipes use it with
+#   tiers: ["example_tiers"]
+# and the craft button refuses, naming the item and level, when the player's level is too low.
+# The file name (without .yml) is the ladder's id.
+
+# A SkysongStats skill id or alias.
+skill: "cooking"
+
+# allow (default): an item no tier lists needs nothing. deny: such an item can't be used.
+unlisted: allow
+
+# Level ids or names from SkysongStats' skills.yml, each with crafting ids or #ingredient_tags.
+# An item listed in several tiers needs the lowest of them.
+tiers:
+  novice:
+    - "#example_tag"
+  expert:
+    - "item3"
+
+# Instead of tiers, each item can carry its level in a SkysongItems string tag:
+# source: "tag:ingredient_tier"

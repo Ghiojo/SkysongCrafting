@@ -158,7 +158,7 @@ public abstract class AbstractWorkbench implements InventoryHolder {
         inventory.setItem(craftingButtonLocation, withLore(previewButton(player, current), assemblyLines));
     }
 
-    /** The yellow button for an assembly craft whose budgets don't fit, or that a listener refused. */
+    /** The yellow button for an assembly craft whose tiers or budgets don't fit, or that a listener refused. */
     private static ItemStack assemblyRefusedButton(AssemblyRecipeInstance.BudgetCheck check){
         MiniMessage mm = SkysongCrafting.GetMM();
         ItemStack button = new ItemStack(GUIUtils.Instance().GUI_CRAFT_CONDITIONS_NOT_MET_BUTTON);
