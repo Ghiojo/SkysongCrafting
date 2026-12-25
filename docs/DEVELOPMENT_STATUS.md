@@ -289,6 +289,25 @@ Design: the cooking and reskin design doc (Claude Doc in the project). Stacked P
 - Not done: the anvil fallback for the hex dialog; per-line colouring of `cost.lore`; per-role tier ladders.
 - Checks: real `./gradlew clean build` on every branch. Nothing was tested in-game; the GUIs and dialogs need a server.
 
+## Milestone 13 — brews as crafts, API 1.4.0 (2026-12-25; awaiting owner build and test)
+
+Branch `feature/brew-crafted-event`. TheBrewingProject 3.5.3 is a soft dependency (compileOnly, from
+repo.breweryteam.dev).
+
+- `BrewCraftedEvent`: fired once per brew taken out of a TheBrewingProject cauldron, with a glass bottle or a
+  SkysongItems scoop. Carries the player, cauldron block, a `RecipeInfo` (`brewing/<recipe>`, table type
+  `brewing_cauldron`, type `BREW`, tags from `recipe_tags.yml` `by_recipe`), the result, score, quality,
+  completed, brewers and scoop name.
+- How it avoids double or false events: a scoop fires TheBrewingProject's `CauldronExtractEvent` and then
+  SkysongItems' cancellable `BrewScoopEvent` in the same call, and TheBrewingProject's own bottle uses the
+  same event, so both look alike. Each extraction waits (`PendingBrews`); `BrewScoopEvent` fires or drops it,
+  and a task one tick later fires what is left (a glass bottle).
+- Not fired for failed brews (no closest recipe), for distillery or barrel extractions (a brew can be put in
+  and taken out again, so they would count one brew many times), and no `CraftYieldEvent` for brews.
+- Nothing moved out of SkysongItems: everything it does with TheBrewingProject is about items (Skysong items
+  as ingredients and results, clean results, lore, material permissions, scoops as item tools).
+- Checks: real `./gradlew clean build`. Nothing was tested in-game.
+
 ## Later / optional
 - Shapeless conditional recipes already covered (conditions work on any recipe type).
 - Composite steps for name editing, if wanted (lore lines: `lore` step, milestone 8).

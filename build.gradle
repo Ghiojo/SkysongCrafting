@@ -27,6 +27,16 @@ repositories {
         name = "jitpack"
         url = "https://jitpack.io"
     }
+    // TheBrewingProject publishes its API only here, so no other repository is asked for it.
+    exclusiveContent {
+        forRepository {
+            maven {
+                name = "breweryteam"
+                url = "https://repo.breweryteam.dev/releases"
+            }
+        }
+        filter { includeGroup 'dev.jsinco.brewery' }
+    }
 }
 
 dependencies {
@@ -36,6 +46,8 @@ dependencies {
     // Only the public APIs: both plugins are installed on the server (plugin.yml depend).
     compileOnly "com.github.Ghiojo:Skysong-Special-Items:1.5.5"
     compileOnly "com.github.Ghiojo:SkysongStats:1.0.0"
+    // Optional (plugin.yml softdepend): brews taken out of its cauldrons fire BrewCraftedEvent.
+    compileOnly "dev.jsinco.brewery:thebrewingproject-bukkit:3.5.3"
 
     // Unit tests cover the pure parts (template parsing, recipe-key helpers).
     // paper-api is needed at test time for YamlConfiguration; no server is started.

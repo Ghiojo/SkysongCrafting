@@ -4,6 +4,8 @@ main: org.skysongdev.skysongCrafting.SkysongCrafting
 api-version: '1.21'
 
 depend: [Skysong_Items, SkysongStats]
+# Optional: brews taken out of its cauldrons fire BrewCraftedEvent.
+softdepend: [TheBrewingProject]
 
 commands:
   sc:
