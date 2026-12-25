@@ -171,4 +171,68 @@ class VariantTest {
         assertThrows(IllegalArgumentException.class, () -> cost("gold*0"));
         assertThrows(IllegalArgumentException.class, () -> cost("#nope"));
     }
+
+    // ---- colour options ----
+
+    @Test
+    void hexCodesAreReadAsPlayersTypeThem() {
+        assertEquals(0x6B4A2B, ColorText.parse("#6B4A2B"));
+        assertEquals(0x6B4A2B, ColorText.parse(" 6b4a2b "));
+        assertEquals(-1, ColorText.parse("#6B4A2"));
+        assertEquals(-1, ColorText.parse("#GGGGGG"));
+        assertEquals(-1, ColorText.parse(null));
+        assertEquals("#06B4A2", ColorText.hex(0x06B4A2));
+        assertTrue(ColorText.allowed(5, List.of()));
+        assertFalse(ColorText.allowed(5, List.of(6)));
+        assertEquals(Map.of("color", String.valueOf(0xFF0000), "color_hex", "#FF0000"), ColorText.variables(0xFF0000));
+    }
+
+    @Test
+    void colourOptionsLoad() {
+        VariantSet set = parse("handles", """
+                accepts: [iron_sword]
+                categories:
+                  handle:
+                    options:
+                      wrap:
+                        cmd: { color: { 1: "{color}" } }
+                        color:
+                          input: [hex, dye]
+                          default: "#6B4A2B"
+                          hex: { palette: ["#FF0000", "00ff00"] }
+                          dye: { accepts: ["#dyes", "dye_pot^1"], mode: blend, current: "pivot;cmd:color:1" }
+                      plain:
+                        cmd: { color: { 1: "{color}" } }
+                        color: { input: hex }
+                """);
+        assertNotNull(set, warnings::toString);
+        ColorSpec wrap = set.categories().get(0).options().get(0).color();
+        assertEquals(Set.of(ColorSpec.Input.HEX, ColorSpec.Input.DYE), wrap.inputs());
+        assertEquals(0x6B4A2B, wrap.defaultColor());
+        assertEquals(List.of(0xFF0000, 0x00FF00), wrap.palette());
+        assertTrue(wrap.blend());
+        assertEquals("dye_color", wrap.dyeTag());
+        assertNotNull(wrap.dyeFor("RED_DYE"));
+        assertEquals(ConsumptionRule.charges(1), wrap.dyeFor("dye_pot").rule());
+        assertNull(wrap.dyeFor("stick"));
+        ColorSpec plain = set.categories().get(0).options().get(1).color();
+        assertEquals(0xFFFFFF, plain.defaultColor());
+        assertFalse(plain.blend());
+        assertNull(set.categories().get(0).options().get(1).currentWhen());
+    }
+
+    @Test
+    void brokenColourOptionsAreSkipped() {
+        String base = "accepts: [x]\ncategories:\n  c:\n    options:\n      ok: { cmd: { string: { 0: x } } }\n      bad:\n        cmd: { color: { 0: \"{color}\" } }\n        color: ";
+        for (String color : List.of("{ input: [paint] }", "{ input: [] }", "{ input: hex, default: red }",
+                "{ input: hex, hex: { palette: [\"#12\"] } }", "{ input: dye }", "{ input: dye, dye: { accepts: [\"red_dye*2\"] } }",
+                "{ input: dye, dye: { accepts: [red_dye], mode: blend } }", "{ input: dye, dye: { accepts: [red_dye], mode: paint } }")) {
+            warnings.clear();
+            VariantSet set = parse("colours", base + color + "\n");
+            assertNotNull(set, color);
+            assertEquals(1, set.categories().get(0).options().size(), color);
+            assertEquals(1, warnings.size(), color + " " + warnings);
+            assertTrue(warnings.get(0).contains("'bad'"), warnings::toString);
+        }
+    }
 }

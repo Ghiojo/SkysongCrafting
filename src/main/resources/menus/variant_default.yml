@@ -32,3 +32,30 @@ option_lore:
   current: "<green>Current look"
   click: "<yellow>Click to apply"
   one_item: "<red>Put in one item at a time"   # on the nothing button when the slot holds a stack
+
+# Colour options (color: on an option). Texts of the dialog screen where players type a hex code.
+# {color_hex} is the picked code and {typed} what the player wrote. Names and buttons are MiniMessage.
+color_dialog:
+  title: "Pick a colour"
+  choose: "How do you want to pick the colour?"     # shown when an option takes both a hex code and a dye
+  hex_button: "Type a hex code"
+  dye_button: "Use a dye"
+  field: "Hex code, such as #6B4A2B"
+  preview_button: "Preview"
+  accept_button: "<green>Accept"
+  change_button: "Change colour"
+  cancel_button: "<red>Cancel"
+  preview_text: "{color_hex}"                       # under the item preview
+  invalid: "<red>'{typed}' isn't a hex code: write six digits, such as #6B4A2B"
+  not_in_palette: "<red>{color_hex} isn't one of the colours this look offers"
+
+# The small menu where a player puts in a dye. Each player gets their own, so no one takes another's dye.
+dye_menu:
+  title: "<dark_gray>Put in a dye"
+  rows: 3
+  dye_slot: 11
+  preview_slot: 13                                  # the item in the dye's colour
+  filler: { material: GRAY_STAINED_GLASS_PANE, name: " " }
+  buttons:
+    accept: { slot: 15, material: LIME_STAINED_GLASS_PANE, name: "<green>Accept" }
+    back:   { slot: 18, material: BARRIER, name: "<red>Back" }

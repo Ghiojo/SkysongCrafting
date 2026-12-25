@@ -13,9 +13,11 @@ import java.util.List;
  * @param currentWhen when it holds on the item, this is the item's current look; {@code null} when never
  * @param skills      the set's requirements followed by the option's own
  * @param sound       a sound key played when it is applied; {@code null} for the default click
+ * @param color       when set, the player picks a colour first and the steps read it as {@code {color}}; else {@code null}
  */
 public record VariantOption(String id, String name, List<String> lore, List<SkillRequirement> skills, List<OutputStep> steps,
-                            RecipeCondition currentWhen, List<CostEntry> costs, List<String> costLore, String sound) {
+                            RecipeCondition currentWhen, List<CostEntry> costs, List<String> costLore, String sound,
+                            ColorSpec color) {
     public VariantOption {
         lore = List.copyOf(lore);
         skills = List.copyOf(skills);

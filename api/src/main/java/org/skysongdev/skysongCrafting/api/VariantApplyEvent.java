@@ -33,12 +33,26 @@ public final class VariantApplyEvent extends Event implements Cancellable {
     private final String optionId;
     private final List<VariantCost> costs;
     private final List<VariantCost> addedCosts = new ArrayList<>();
+    private final Integer color;
+    private final String colorSource;
     private boolean cancelled;
     private Component cancelMessage;
 
     public VariantApplyEvent(@NotNull Player player, @Nullable WorkstationInfo workstation, @NotNull ItemStack item,
                              @NotNull String setId, @NotNull String categoryId, @NotNull String optionId,
                              @NotNull List<VariantCost> costs) {
+        this(player, workstation, item, setId, categoryId, optionId, costs, null, null);
+    }
+
+    /**
+     * @param color       the RGB colour the player picked for a colour option; {@code null} for other options
+     * @param colorSource how it was picked: {@code hex} or {@code dye}; {@code null} for other options
+     */
+    public VariantApplyEvent(@NotNull Player player, @Nullable WorkstationInfo workstation, @NotNull ItemStack item,
+                             @NotNull String setId, @NotNull String categoryId, @NotNull String optionId,
+                             @NotNull List<VariantCost> costs, @Nullable Integer color, @Nullable String colorSource) {
+        this.color = color;
+        this.colorSource = colorSource;
         this.player = Objects.requireNonNull(player, "player");
         this.workstation = workstation;
         this.item = Objects.requireNonNull(item, "item").clone();
@@ -77,6 +91,16 @@ public final class VariantApplyEvent extends Event implements Cancellable {
     /** The option's own costs, as its file lists them. */
     public @NotNull List<VariantCost> getCosts() {
         return costs;
+    }
+
+    /** The RGB colour picked for a colour option; empty for other options. */
+    public @NotNull java.util.OptionalInt getColor() {
+        return color == null ? java.util.OptionalInt.empty() : java.util.OptionalInt.of(color);
+    }
+
+    /** How the colour was picked: {@code hex} (typed in the dialog) or {@code dye}; empty for other options. */
+    public @NotNull Optional<String> getColorSource() {
+        return Optional.ofNullable(colorSource);
     }
 
     /** Adds a cost the player must also pay, taken from their inventory with the option's own. */

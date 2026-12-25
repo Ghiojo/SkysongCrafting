@@ -168,8 +168,48 @@ public final class VariantSetParser {
 
         List<CostEntry> costs = new ArrayList<>();
         for (String written : option.getStringList("cost.items")) costs.add(parseCost(written, tags));
+        ColorSpec color = option.isConfigurationSection("color") ? parseColor(option.getConfigurationSection("color"), tags) : null;
         return new VariantOption(id, option.getString("name", id), option.getStringList("lore"), requirements, steps, current,
-                costs, option.getStringList("cost.lore"), option.getString("sound"));
+                costs, option.getStringList("cost.lore"), option.getString("sound"), color);
+    }
+
+    /** An option's {@code color:} section. */
+    static ColorSpec parseColor(ConfigurationSection color, Map<String, ? extends List<String>> tags) {
+        Set<ColorSpec.Input> inputs = new java.util.LinkedHashSet<>();
+        List<String> written = color.isList("input") ? color.getStringList("input") : List.of(color.getString("input", ""));
+        for (String input : written) {
+            switch (input.trim().toLowerCase(Locale.ROOT)) {
+                case "hex" -> inputs.add(ColorSpec.Input.HEX);
+                case "dye" -> inputs.add(ColorSpec.Input.DYE);
+                default -> throw new IllegalArgumentException("'color.input' must list hex and/or dye, got '" + input + "'");
+            }
+        }
+        if (inputs.isEmpty()) throw new IllegalArgumentException("'color.input' must list hex and/or dye");
+        String def = color.getString("default", "#FFFFFF");
+        int defaultColor = ColorText.parse(def);
+        if (defaultColor < 0) throw new IllegalArgumentException("'color.default' must be a #RRGGBB code, got '" + def + "'");
+        List<Integer> palette = new ArrayList<>();
+        for (String code : color.getStringList("hex.palette")) {
+            int rgb = ColorText.parse(code);
+            if (rgb < 0) throw new IllegalArgumentException("'color.hex.palette' has '" + code + "', which isn't a #RRGGBB code");
+            palette.add(rgb);
+        }
+        List<CostEntry> dyes = new ArrayList<>();
+        for (String dye : color.getStringList("dye.accepts")) {
+            CostEntry entry = parseCost(dye, tags);
+            if (entry.amount() != 1 || entry.rule().getKind() == ConsumptionRule.Kind.KEEP) {
+                throw new IllegalArgumentException("'color.dye.accepts' entry '" + dye + "' can't have *N or !keep: a dye is always used up (one item, or ^N charges)");
+            }
+            dyes.add(entry);
+        }
+        if (inputs.contains(ColorSpec.Input.DYE) && dyes.isEmpty()) throw new IllegalArgumentException("'color.input' has dye, so 'color.dye.accepts' must list the dyes");
+        String mode = color.getString("dye.mode", "set").trim().toLowerCase(Locale.ROOT);
+        if (!mode.equals("set") && !mode.equals("blend")) throw new IllegalArgumentException("'color.dye.mode' must be set or blend, got '" + mode + "'");
+        String current = color.getString("dye.current");
+        if (mode.equals("blend") && (current == null || !current.contains(";"))) {
+            throw new IllegalArgumentException("'color.dye.mode: blend' needs 'color.dye.current', a placeholder reading the item's colour such as \"pivot;cmd:color:0\"");
+        }
+        return new ColorSpec(inputs, defaultColor, palette, dyes, color.getString("dye.tag", "dye_color"), mode.equals("blend"), current);
     }
 
     /** One {@code cost.items} entry: an id or #tag, an optional {@code *N} and an optional {@code ^N} / {@code !keep}. */

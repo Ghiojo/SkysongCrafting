@@ -84,6 +84,7 @@ public final class PlaceholderParser {
      */
     public static Resolved resolveValues(String value, StepData stepData) throws OutputException {
         if (value == null) throw new OutputException("missing value");
+        value = substitute(value, stepData.getVariables());
         if (!isPlaceholder(value)) return single(value);
 
         String[] parts = value.split(";", 2);
@@ -156,6 +157,16 @@ public final class PlaceholderParser {
             default:
                 throw new OutputException("unknown data type '" + dataType + "' in placeholder '" + value + "' (expected tag, cmd, material, amount or uuid)");
         }
+    }
+
+    /** Replaces each {@code {name}} of a known variable with its value; other braces are left alone. */
+    public static String substitute(String value, java.util.Map<String, String> variables) {
+        if (variables.isEmpty() || value.indexOf('{') < 0) return value;
+        String result = value;
+        for (java.util.Map.Entry<String, String> variable : variables.entrySet()) {
+            result = result.replace("{" + variable.getKey() + "}", variable.getValue());
+        }
+        return result;
     }
 
     /** Resolves {@code marked:N} or {@code pivot} to an item. */

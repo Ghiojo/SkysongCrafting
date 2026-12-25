@@ -40,6 +40,14 @@ categories:
             - "<gray>Costs: <white>2 Item 1"
         # Optional sound key played when applied.
         # sound: "minecraft:block.anvil.use"
+      # A colour option: the player types a hex code or puts in a dye, and the steps read it as {color}.
+      # tinted:
+      #   name: "<aqua>Tinted"
+      #   cmd: { color: { 0: "{color}" } }
+      #   color:
+      #     input: [hex, dye]
+      #     default: "#6B4A2B"
+      #     dye: { accepts: ["#dyes"], tag: dye_color, mode: set }
       # Other ways to change the item:
       #   template: { id: "other_saved_item", copy_tags: [quality] }   # swap to another SkysongItems saved item
       #   steps: [ ... ]                                              # any composite steps, pivot = the item

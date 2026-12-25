@@ -16,7 +16,7 @@ import java.util.function.Predicate;
 import static org.junit.jupiter.api.Assertions.*;
 
 class MenuLayoutTest {
-    private static final Predicate<String> MATERIALS = Set.of("BARRIER", "ARROW", "PAPER", "RED_STAINED_GLASS_PANE",
+    private static final Predicate<String> MATERIALS = Set.of("BARRIER", "ARROW", "PAPER", "RED_STAINED_GLASS_PANE", "LIME_STAINED_GLASS_PANE",
             "GRAY_STAINED_GLASS_PANE", "STICK")::contains;
     private final List<String> warnings = new ArrayList<>();
 
@@ -74,6 +74,13 @@ class MenuLayoutTest {
             assertNull(menu.states().lockedIcon());
             assertEquals("<green>Current look", menu.lore("current"));
             assertNotNull(menu.filler());
+            assertEquals("Pick a colour", menu.dialog("title"));
+            assertEquals(MenuLayoutParser.DEFAULT_DIALOG.keySet(), menu.colorDialog().keySet());
+            assertEquals(27, menu.dyeMenu().size());
+            assertEquals(11, menu.dyeMenu().dyeSlot());
+            assertEquals(13, menu.dyeMenu().previewSlot());
+            assertEquals(15, menu.dyeMenu().buttons().get("accept").slot());
+            assertEquals(18, menu.dyeMenu().buttons().get("back").slot());
         }
     }
 
@@ -119,6 +126,17 @@ class MenuLayoutTest {
         assertNull(parse("input_slot: 10\ncontent_slots: \"12-16\"\nbuttons:\n  back: { material: BARRIER, custom_model_data: { colors: [\"#12\"] } }\n"), "bad colour");
         assertEquals(9, warnings.size(), warnings::toString);
         assertTrue(warnings.stream().allMatch(w -> w.startsWith("Menu menus/test: ") && w.endsWith("not loaded.")), warnings::toString);
+    }
+
+    @Test
+    void dyeMenuSlotsAreChecked() {
+        assertNull(parse("input_slot: 10\ncontent_slots: \"12-16\"\ndye_menu: { dye_slot: 13 }\n"), "dye on the preview slot");
+        assertNull(parse("input_slot: 10\ncontent_slots: \"12-16\"\ndye_menu: { rows: 1 }\n"), "default slots don't fit one row");
+        MenuLayout menu = parse("input_slot: 10\ncontent_slots: \"12-16\"\ndye_menu: { rows: 1, dye_slot: 0, preview_slot: 4, buttons: { accept: { slot: 8, material: ARROW }, back: { slot: 7, material: BARRIER } } }\ncolor_dialog: { title: \"Dye it\" }\n");
+        assertNotNull(menu, warnings::toString);
+        assertEquals(9, menu.dyeMenu().size());
+        assertEquals("Dye it", menu.dialog("title"));
+        assertEquals("Preview", menu.dialog("preview_button"));
     }
 
     @Test
