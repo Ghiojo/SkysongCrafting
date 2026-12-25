@@ -13,6 +13,8 @@ import org.skysongdev.skysongCrafting.data.output.*;
 import org.skysongdev.skysongCrafting.data.recipe.*;
 import org.skysongdev.skysongCrafting.data.recipe.assembly.AssemblyRecipeInstance;
 import org.skysongdev.skysongCrafting.data.recipe.assembly.AssemblyRecipeParser;
+import org.skysongdev.skysongCrafting.data.recipe.assembly.Budget;
+import org.skysongdev.skysongCrafting.data.recipe.assembly.BudgetParser;
 import org.skysongdev.skysongCrafting.data.recipe.assembly.InputRole;
 import org.skysongdev.skysongCrafting.data.tags.RecipeCatalog;
 import org.skysongdev.skysongCrafting.data.tags.RecipeTagIndex;
@@ -308,12 +310,27 @@ public class YamlParsingUtils {
         List<InputRole> roles = AssemblyRecipeParser.parseRoles(yaml.getConfigurationSection("inputs"), Instance().getTagMap(),
                 file.getName(), SkysongCrafting.Instance().getLogger()::warning);
         if(roles == null) return List.of(); // already warned
+        Set<String> roleNames = new LinkedHashSet<>();
+        for(InputRole role : roles) roleNames.add(role.name());
+        List<Budget> budgets = BudgetParser.parse(yaml.getConfigurationSection("budgets"), roleNames, skillLookup(),
+                SkysongApis.items().tags()::exists, file.getName(), SkysongCrafting.Instance().getLogger()::warning);
+        if(budgets == null) return List.of(); // already warned
         AssemblyRecipeInstance recipe = new AssemblyRecipeInstance(output, icon, name, tableType, sound, skillRequirements,
-                roles, yaml.getInt("priority", 0));
+                roles, yaml.getInt("priority", 0), budgets);
         recipe.setConditions(conditions);
         recipe.setId(recipeId(RECIPES_PATH, file.toPath()));
         Instance().addAssemblyRecipe(recipe);
         return List.of(recipe);
+    }
+
+    /** Skills and levels by skills.yml id, alias or name, as recipes write them. */
+    private static BudgetParser.SkillLookup skillLookup(){
+        Skills skills = SkysongApis.stats().skills();
+        return new BudgetParser.SkillLookup(
+                written -> skills.find(written).map(org.skysongdev.skysongstats.api.Skill::id),
+                written -> skills.levels().stream()
+                        .filter(level -> level.id().equalsIgnoreCase(written) || level.name().equalsIgnoreCase(written))
+                        .map(org.skysongdev.skysongstats.api.SkillLevel::id).findFirst());
     }
 
     /**

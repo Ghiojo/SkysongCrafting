@@ -135,6 +135,34 @@ Every input is marked, numbered in grid order (left to right, top to bottom), so
 outputs read them as `marked:0`, `marked:1`, … without a `marking_pattern`. The grid is checked again when the
 craft button is clicked; if it no longer fits, the craft is refused and nothing is consumed.
 
+### Budgets
+
+A budget adds up a cost from each input of some roles and compares it with a capacity, such as a dish's
+meal space. A recipe may have several, and the craft button checks them after skills, conditions and the table:
+
+```yaml
+budgets:
+  meal_space:
+    name: "Meal space"               # shown on the button; default: the key
+    roles: [ingredients]             # default: every role
+    cost: "tag:meal_space"           # placeholder data read per input; default: every input costs default_cost
+    default_cost: 1                  # for an input without that tag; default 1
+    capacity:                        # a number, or a value per skill level
+      skill: cooking
+      by_level: { unskilled: 1, novice: 2, competent: 3, journeyman: 4, expert: 5 }
+    minimum: 1                       # optional
+```
+
+- `cost` is anything a placeholder reads after the `;` (`tag:meal_space`, `amount`, `cmd:float:0`…). A `tag:`
+  cost must be a tag SkysongItems knows (checked at load). A negative cost refuses the craft.
+- `capacity.by_level` keys are skills.yml level ids or names, and `skill` a skills.yml id or alias, checked at load.
+  A level missing from the map takes the value of the nearest lower level listed; a player below every listed level,
+  or with no active character, gets the lowest listed value.
+- Over the capacity or under the minimum turns the button yellow with a line such as `Meal space 6 / 5`. A fitting
+  craft shows `Meal space: 3 / 5` on the green button. Clicking checks again; nothing is consumed on a refusal.
+- Other plugins can change a capacity or refuse the craft through `AssemblyCheckEvent` (see the README); their labels
+  are shown on the button.
+
 ## Conditions
 
 Any recipe may add requirements on its marked ingredients, checked when the craft button is drawn

@@ -33,5 +33,16 @@ inputs:
     #     operator: ">"
     #     value: 0
 
+# Optional budgets: a cost read from each input, summed and compared with a capacity (see docs/RECIPE_FORMAT.md).
+# budgets:
+#   meal_space:
+#     name: "Meal space"
+#     roles: [ingredients]
+#     cost: "tag:meal_space"     # an input without the tag costs default_cost
+#     default_cost: 1
+#     capacity:
+#       skill: cooking
+#       by_level: { unskilled: 1, novice: 2, competent: 3, journeyman: 4, expert: 5 }
+
 # Every input is marked, numbered in grid order (left to right, top to bottom), so 'conditions' and
 # composite outputs read them as marked:0, marked:1...

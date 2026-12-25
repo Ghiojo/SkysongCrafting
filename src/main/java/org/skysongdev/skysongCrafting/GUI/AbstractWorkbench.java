@@ -32,6 +32,8 @@ import org.skysongdev.skysongCrafting.data.item.TemplateItem;
 import org.skysongdev.skysongCrafting.data.yield.PreviewText;
 import org.skysongdev.skysongCrafting.data.recipe.RecipeInstance;
 import org.skysongdev.skysongCrafting.data.recipe.SkillRequirement;
+import org.skysongdev.skysongCrafting.data.recipe.assembly.AssemblyRecipeInstance;
+import org.skysongdev.skysongCrafting.api.AssemblyBudget;
 import org.skysongdev.skysongCrafting.data.workstations.WorkstationReference;
 import org.skysongdev.skysongCrafting.data.yield.RollCalculator;
 import org.skysongdev.skysongCrafting.data.yield.YieldCalculator;
@@ -142,7 +144,57 @@ public abstract class AbstractWorkbench implements InventoryHolder {
             inventory.setItem(craftingButtonLocation, GUIUtils.Instance().GUI_CRAFT_WRONG_WORKBENCH_BUTTON);
             return;
         }
-        inventory.setItem(craftingButtonLocation, previewButton(player, foundRecipes.get(recipeIndex)));
+        RecipeInstance current = foundRecipes.get(recipeIndex);
+        List<Component> assemblyLines = List.of();
+        if(current instanceof AssemblyRecipeInstance assembly){
+            AssemblyRecipeInstance.BudgetCheck check = assembly.checkBudgets(player, reference == null ? null : reference.toInfo(),
+                    true, inputSlotReferences, inventory);
+            if(!check.passed()){
+                inventory.setItem(craftingButtonLocation, assemblyRefusedButton(check));
+                return;
+            }
+            assemblyLines = budgetLines(check);
+        }
+        inventory.setItem(craftingButtonLocation, withLore(previewButton(player, current), assemblyLines));
+    }
+
+    /** The yellow button for an assembly craft whose budgets don't fit, or that a listener refused. */
+    private static ItemStack assemblyRefusedButton(AssemblyRecipeInstance.BudgetCheck check){
+        MiniMessage mm = SkysongCrafting.GetMM();
+        ItemStack button = new ItemStack(GUIUtils.Instance().GUI_CRAFT_CONDITIONS_NOT_MET_BUTTON);
+        List<Component> lines = new ArrayList<>();
+        if(check.refusal() != null){
+            lines.add(check.refusal().colorIfAbsent(net.kyori.adventure.text.format.NamedTextColor.YELLOW));
+        }
+        for(String failure : check.failures()) lines.add(mm.deserialize("<yellow>" + mm.escapeTags(failure)));
+        for(String source : check.sources()) lines.add(mm.deserialize("<gold>").append(mm.deserialize(source)));
+        return withLore(button, lines);
+    }
+
+    /** The budgets as the green button shows them, such as {@code Meal space: 3 / 5}, then any listener changes. */
+    private static List<Component> budgetLines(AssemblyRecipeInstance.BudgetCheck check){
+        MiniMessage mm = SkysongCrafting.GetMM();
+        List<Component> lines = new ArrayList<>();
+        for(AssemblyBudget budget : check.budgets()){
+            lines.add(mm.deserialize("<gray>" + mm.escapeTags(budget.name()) + ": <white>"
+                    + org.skysongdev.skysongCrafting.data.recipe.assembly.Budget.number(budget.used()) + " / "
+                    + org.skysongdev.skysongCrafting.data.recipe.assembly.Budget.number(budget.capacity())));
+        }
+        // Source labels are the listeners' own MiniMessage.
+        for(String source : check.sources()) lines.add(mm.deserialize("<gold>").append(mm.deserialize(source)));
+        return lines;
+    }
+
+    /** A copy of the item with these lines added under its lore, not italic; the item itself when there are none. */
+    private static ItemStack withLore(ItemStack item, List<Component> lines){
+        if(lines.isEmpty()) return item;
+        ItemStack copy = item.clone();
+        ItemMeta meta = copy.getItemMeta();
+        List<Component> lore = new ArrayList<>(meta.lore() == null ? List.of() : meta.lore());
+        for(Component line : lines) lore.add(line.decorationIfAbsent(TextDecoration.ITALIC, TextDecoration.State.FALSE));
+        meta.lore(lore);
+        copy.setItemMeta(meta);
+        return copy;
     }
 
     /**
@@ -281,9 +333,18 @@ public abstract class AbstractWorkbench implements InventoryHolder {
             return;
         }
 
-        ArrayList<MarkedItem> markedItems = recipe.collectMarkedItems(inputSlotReferences, inventory);
         RecipeInfo recipeInfo = recipe.toInfo();
         WorkstationInfo workstationInfo = reference == null ? null : reference.toInfo();
+        if(recipe instanceof AssemblyRecipeInstance assembly){
+            AssemblyRecipeInstance.BudgetCheck check = assembly.checkBudgets(player, workstationInfo, false, inputSlotReferences, inventory);
+            if(!check.passed()){
+                Component reason = check.refusal() != null ? check.refusal()
+                        : Component.text(String.join(", ", check.failures()));
+                player.sendMessage(SkysongCrafting.GetMM().deserialize(PLUGIN_TAG + "<red>Could not craft: <gray>").append(reason));
+                return;
+            }
+        }
+        ArrayList<MarkedItem> markedItems = recipe.collectMarkedItems(inputSlotReferences, inventory);
 
         List<ResultItem> produced;
         List<RollModifier> rollChanges = List.of();
