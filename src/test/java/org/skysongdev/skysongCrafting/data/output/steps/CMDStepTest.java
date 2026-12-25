@@ -5,6 +5,7 @@ import org.junit.jupiter.api.Test;
 import org.skysongdev.skysongCrafting.data.output.OutputException;
 import org.skysongdev.skysongCrafting.data.output.steps.CMDStep.CmdType;
 import org.skysongdev.skysongCrafting.data.output.steps.CMDStep.Operation;
+import org.skysongdev.skysongCrafting.data.output.utils.PlaceholderParser;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -136,5 +137,95 @@ class CMDStepTest {
             throw new OutputException("bad value");
         }));
         assertEquals(List.of(), strings);
+    }
+
+    // --- array tags spread into consecutive entries ---
+
+    private static CMDStep.Entry array(String source, String... values) {
+        return new CMDStep.Entry(source, new PlaceholderParser.Resolved(List.of(values), true));
+    }
+
+    private static CMDStep.Entry single(String value) {
+        return new CMDStep.Entry(value, new PlaceholderParser.Resolved(List.of(value), false));
+    }
+
+    private static final CMDStep.Converter<String> AS_TEXT = (v, src) -> v;
+    private static final CMDStep.Converter<Float> AS_FLOAT = (v, src) -> PlaceholderParser.toFloat(v, src, "float value");
+
+    @Test
+    void stringArraySpreadsIntoEveryEntry() throws OutputException {
+        List<String> out = CMDStep.combine(List.of(array("marked:0;tag:effects", "regen", "haste", "luck")), AS_TEXT, false);
+        assertEquals(List.of("regen", "haste", "luck"), out);
+    }
+
+    @Test
+    void arraysAndSingleValuesAreWrittenInOrder() throws OutputException {
+        List<String> out = CMDStep.combine(List.of(
+                single("spruce"),
+                array("marked:0;tag:effects", "regen", "haste"),
+                array("marked:1;tag:effects", "luck")), AS_TEXT, false);
+        assertEquals(List.of("spruce", "regen", "haste", "luck"), out);
+    }
+
+    @Test
+    void floatArraysAreNotSummed() throws OutputException {
+        List<Float> out = CMDStep.combine(List.of(array("pivot;tag:weights", "1", "2.5"), single("3")), AS_FLOAT, true);
+        assertEquals(List.of(1f, 2.5f, 3f), out);
+    }
+
+    @Test
+    void withoutArraysFloatsStillSumAndOthersTakeTheFirst() throws OutputException {
+        assertEquals(List.of(4.5f), CMDStep.combine(List.of(single("1.5"), single("3")), AS_FLOAT, true));
+        assertEquals(List.of("a"), CMDStep.combine(List.of(single("a"), single("b")), AS_TEXT, false));
+    }
+
+    @Test
+    void emptyArrayWritesNothing() throws OutputException {
+        assertEquals(List.of(), CMDStep.combine(List.of(array("marked:0;tag:effects")), AS_TEXT, false));
+        List<String> strings = new ArrayList<>(List.of("a"));
+        CMDStep.editAll(strings, Operation.SET, 3, S0, List::of);
+        CMDStep.editAll(strings, Operation.ADD, 0, S0, List::of);
+        CMDStep.editAll(strings, Operation.ADD, null, S0, List::of);
+        assertEquals(List.of("a"), strings);
+    }
+
+    @Test
+    void arrayElementThatIsNotANumberRefusesTheCraft() {
+        assertThrows(OutputException.class,
+                () -> CMDStep.combine(List.of(array("pivot;tag:names", "1", "oak")), AS_FLOAT, true));
+    }
+
+    @Test
+    void setManyOverwritesFromIndexAndGrowsTheList() throws OutputException {
+        List<String> strings = new ArrayList<>(List.of("a", "b", "c"));
+        CMDStep.editAll(strings, Operation.SET, 1, S0, () -> List.of("x", "y", "z"));
+        assertEquals(List.of("a", "x", "y", "z"), strings);
+    }
+
+    @Test
+    void setManyPastTheEndPadsFirst() throws OutputException {
+        List<String> strings = new ArrayList<>();
+        CMDStep.editAll(strings, Operation.SET, 2, S0, () -> List.of("x", "y"));
+        assertEquals(List.of("", "", "x", "y"), strings);
+    }
+
+    @Test
+    void addManyInsertsInOrderAtIndex() throws OutputException {
+        List<Boolean> flags = new ArrayList<>(List.of(true, true));
+        CMDStep.editAll(flags, Operation.ADD, 1, B0, () -> List.of(false, false));
+        assertEquals(List.of(true, false, false, true), flags);
+    }
+
+    @Test
+    void addManyWithoutIndexAppends() throws OutputException {
+        List<Float> floats = new ArrayList<>(List.of(1f));
+        CMDStep.editAll(floats, Operation.ADD, null, F0, () -> List.of(2f, 3f));
+        assertEquals(List.of(1f, 2f, 3f), floats);
+    }
+
+    @Test
+    void setManyStillNeedsAnIndex() {
+        assertThrows(OutputException.class,
+                () -> CMDStep.editAll(new ArrayList<String>(), Operation.SET, null, S0, () -> List.of("x")));
     }
 }
