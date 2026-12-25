@@ -1,0 +1,45 @@
+# A variant set: the looks a variant station offers for some items (see docs/VARIANT_FORMAT.md).
+# The file name (without .yml) is its id, listed in a VARIANT station's variant_sets.
+
+# Which items it applies to: crafting ids or #ingredient_tags.
+accepts: ["#example_tag"]
+# Optional checks the item must pass, like recipe conditions without 'item' (the item itself is checked).
+# where:
+#   - check: "tag:quality"
+#     operator: ">="
+#     value: 2
+# Optional: skill levels every option needs, added to each option's own.
+# skill_requirements: ["cooking:novice"]
+# Optional, default true: list options a player can't use (marked with the reason) instead of hiding them.
+show_locked: true
+
+categories:
+  # With one category the station opens straight on its options; with several, on a category page.
+  style:
+    name: "<gold>Style"
+    icon: PAPER
+    options:
+      plain:
+        name: "<white>Plain"
+        lore: ["<gray>The look it came with"]
+        # cmd: sets custom model data entries by kind (float, string, flag, color) and index.
+        cmd: { string: { 0: "plain" } }
+        # Marks the item's current look (glint, can't be applied again): REFERENCE;DATA OPERATOR VALUE.
+        current_when: "pivot;cmd:string:0 == plain"
+      fancy:
+        name: "<gold>Fancy"
+        skill_requirements: []
+        # model: swaps the whole model (item_model component), "namespace:path".
+        # model: "skysong:fancy_item"
+        cmd: { string: { 0: "fancy" } }
+        current_when: "pivot;cmd:string:0 == fancy"
+        # Taken from the player's inventory, in the recipe ingredient syntax (*N, ^N charges, !keep).
+        cost:
+          items: ["item1*2"]
+          lore:
+            - "<gray>Costs: <white>2 Item 1"
+        # Optional sound key played when applied.
+        # sound: "minecraft:block.anvil.use"
+      # Other ways to change the item:
+      #   template: { id: "other_saved_item", copy_tags: [quality] }   # swap to another SkysongItems saved item
+      #   steps: [ ... ]                                              # any composite steps, pivot = the item

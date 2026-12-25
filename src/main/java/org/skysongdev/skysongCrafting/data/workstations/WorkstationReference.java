@@ -19,7 +19,7 @@ public class WorkstationReference {
     private String worldName;
 
     public WorkstationReference(Workstation workstation, UUID ownerID, ArrayList<UUID> authorizedUsers, boolean isPublic, ArrayList<Integer> location, String worldName) {
-        this.workstation = new Workstation(workstation.getType(), workstation.getIcon().getType().toString(), workstation.getGui().getGuiType(), workstation.getId());
+        this.workstation = workstation.copy();
         this.ownerID = ownerID;
         this.authorizedUsers = authorizedUsers;
         this.isPublic = isPublic;

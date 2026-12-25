@@ -14,7 +14,7 @@ import java.util.Map;
  * @param filler       every slot nothing else uses; {@code null} leaves them empty (still locked)
  * @param buttons      by name: back, previous, page, next (with slots) and nothing (shown in the first content slot)
  * @param states       how an option's icon shows its state
- * @param optionLore   lines added under each option's own lore, by name (locked_skill, missing_cost, current, click)
+ * @param optionLore   lines added under each option's own lore, by name (locked_skill, missing_cost, current, click, one_item)
  */
 public record MenuLayout(String id, String title, int rows, int inputSlot, List<Integer> contentSlots, ItemSpec filler,
                          Map<String, Button> buttons, OptionStates states, Map<String, String> optionLore) {

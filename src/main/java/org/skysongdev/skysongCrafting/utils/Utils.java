@@ -1,5 +1,6 @@
 package org.skysongdev.skysongCrafting.utils;
 
+import org.skysongdev.skysongCrafting.data.variants.VariantSet;
 import org.skysongdev.skysongCrafting.data.menus.MenuLayout;
 import org.skysongdev.skysongCrafting.data.tiers.TierLadder;
 import org.skysongdev.skysongCrafting.data.MaterialCount;
@@ -23,6 +24,7 @@ public class Utils {
     private static final List<AssemblyRecipeInstance> assemblyRecipes = new ArrayList<>();
     private final Map<String, TierLadder> tierLadders = new java.util.LinkedHashMap<>();
     private final Map<String, MenuLayout> menuLayouts = new java.util.LinkedHashMap<>();
+    private final Map<String, VariantSet> variantSets = new java.util.LinkedHashMap<>();
 
     //Workstation Types
     private static Map<String, Workstation> workstationTypes;
@@ -78,6 +80,11 @@ public class Utils {
     /** Variant station menus by file name without extension (menus/variant_default.yml is variant_default). */
     public Map<String, MenuLayout> getMenuLayouts() {
         return menuLayouts;
+    }
+
+    /** Variant sets by file name without extension (variants/dish_plating.yml is dish_plating). */
+    public Map<String, VariantSet> getVariantSets() {
+        return variantSets;
     }
 
     public Map<String, ArrayList<String>> getTagMap() {

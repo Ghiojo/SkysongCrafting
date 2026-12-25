@@ -1,7 +1,69 @@
 # Variant stations
 
-Variant stations (`gui_layout: VARIANT`) change how an item looks without changing what it is. This file
-grows with the feature; for now it covers the menu files.
+Variant stations (`gui_layout: VARIANT`) change how an item looks without changing what it is. The player
+puts one item in, picks a category (skipped when there is only one), then one option from a paged list. Each
+option's icon is the item with that look applied. Plating a dish, a shield's wood and a sword's blade and
+handle are all the same station type with different files.
+
+## Stations (`workstations.yml`)
+
+```yaml
+finishing_bench:
+  name: "Finishing Bench"
+  icon: "SMITHING_TABLE"
+  gui_layout: "VARIANT"
+  menu: variant_default                 # a file in menus/ (default variant_default)
+  variant_sets: [shield_woods, sword_parts]   # files in variants/
+```
+
+A station whose menu didn't load is not loaded. A set that didn't load is logged and left out; the station
+offers the others. Like the workbenches, a placed station's menu is shared by everyone looking at it.
+
+## Variant sets (`variants/`)
+
+A file in `variants/`, named by its file name, says which items it applies to and lists categories of options.
+
+| Key | Values |
+|---|---|
+| `accepts` | crafting ids or `#ingredient_tags` the set applies to (required) |
+| `where` | optional checks the item must pass, written like recipe `conditions` without `item` |
+| `skill_requirements` | optional, added to every option's own (`skill:level`, as in recipes) |
+| `show_locked` | default `true`: options a player can't use are listed with the reason; `false` hides them. A category can set its own |
+| `categories` | id to `name`, `icon` (a material), optional `show_locked`, and `options` |
+
+Categories of the station's sets that apply to the item are merged by id, in the order the station lists
+its sets. One category opens its options straight away (no back button); several show the category page
+first; none shows the `nothing` button.
+
+### Options
+
+| Key | Values |
+|---|---|
+| `name`, `lore` | MiniMessage; `name` defaults to the option id |
+| `cmd` | custom model data entries by kind and index: `{ string: { 0: "spruce" }, float: { 1: 2 }, flag: {...}, color: {...} }` |
+| `model` | the `item_model` component, `namespace:path`, for a full model swap (`default` puts the material's own back) |
+| `template` | `{ id: saved_item, copy_tags: [quality] }`: swap to another SkysongItems saved item and copy those tags over |
+| `steps` | any composite steps (see COMPOSITE_FORMAT.md), with the item as the pivot |
+| `current_when` | `REFERENCE;DATA OPERATOR VALUE` on the item, such as `"pivot;cmd:string:0 == spruce"`: the current look gets the glint and can't be applied again |
+| `skill_requirements` | optional, as in recipes |
+| `cost.items` | taken from the player's inventory, in the recipe ingredient syntax: `spruce_planks*2`, `#dyes`, `chisel^1` (a charge), `hammer!keep` (carried, nothing taken) |
+| `cost.lore` | the text shown for the cost, as you want it to read |
+| `sound` | optional sound key played when applied |
+
+An option needs at least one of `template`, `cmd`, `model` and `steps`; they run in that order on a copy of
+the item. A broken option or category is logged and skipped; a broken set (no `accepts`, an unknown `#tag`,
+no usable category) is not loaded.
+
+### Applying
+
+Clicking an option checks the skill, the current look and the cost, fires `VariantApplyEvent` (another plugin
+may refuse it or add costs), runs the steps on a copy, takes the cost, then puts the result in the slot and
+plays the sound. Nothing is taken if a step fails; the player sees the step's message. Afterwards
+`VariantAppliedEvent` reports the item before and after. The menu stays on the same page.
+
+Only one item at a time can be changed: a stack in the slot shows the `nothing` button with the `one_item`
+line. Option icons are made by running each option's steps once per item, so a failing option shows its
+reason in red.
 
 ## Menu files (`menus/`)
 
@@ -17,7 +79,7 @@ A station's menu is a file in `menus/`, named by its file name (`menus/variant_d
 | `filler` | optional item for every other slot; left out, those slots stay empty (still locked) |
 | `buttons` | `back`, `previous`, `page`, `next` (each with a `slot`), and `nothing` (shown in the first content slot when no look applies). A button left out uses the default slot and item. The `page` name reads `{page} / {pages}` |
 | `option_states` | `current_glint` (default true), `locked_name_color` (default `<red>`), `locked_icon` (`none`, or an item shown instead of a locked option's preview) |
-| `option_lore` | lines under each option's own lore: `locked_skill` (`{skill}`, `{level}`), `missing_cost`, `current`, `click`. `""` leaves a line out |
+| `option_lore` | lines under each option's own lore: `locked_skill` (`{skill}`, `{level}`), `missing_cost`, `current`, `click`, `one_item` (on the `nothing` button when the slot holds a stack). `""` leaves a line out |
 
 Every item (filler, buttons, `locked_icon`) takes `material`, `name`, `lore`, and optionally `item_model`
 (`namespace:path`) and `custom_model_data` (`floats`, `strings`, `flags`, `colors` as `#RRGGBB`), so it can

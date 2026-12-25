@@ -13,6 +13,7 @@ import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.persistence.PersistentDataContainer;
 import org.bukkit.persistence.PersistentDataType;
 import org.skysongdev.skysongCrafting.GUI.AbstractWorkbench;
+import org.skysongdev.skysongCrafting.GUI.VariantGUI;
 import org.skysongdev.skysongCrafting.GUI.WorkbenchGUI;
 import org.skysongdev.skysongCrafting.SkysongCrafting;
 import org.skysongdev.skysongCrafting.utils.GUIUtils;
@@ -24,6 +25,10 @@ import static org.skysongdev.skysongCrafting.utils.Constants.*;
 public class GUIListener implements Listener {
     @EventHandler
     public void onInventoryClick(InventoryClickEvent event) {
+        if (event.getInventory().getHolder() instanceof VariantGUI variant) {
+            variant.onClick(event);
+            return;
+        }
         if (!(event.getInventory().getHolder() instanceof AbstractWorkbench)) return;
         AbstractWorkbench gui = (AbstractWorkbench) event.getInventory().getHolder();
         Player player = (Player) event.getWhoClicked();
@@ -68,6 +73,10 @@ public class GUIListener implements Listener {
 
     @EventHandler
     public void onInventoryDrag(InventoryDragEvent event) {
+        if (event.getInventory().getHolder() instanceof VariantGUI variant) {
+            variant.onDrag(event);
+            return;
+        }
         if (!(event.getInventory().getHolder() instanceof AbstractWorkbench)) return;
         AbstractWorkbench gui = (AbstractWorkbench) event.getInventory().getHolder();
         Player player = (Player) event.getWhoClicked();

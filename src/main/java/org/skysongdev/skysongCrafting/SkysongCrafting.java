@@ -123,6 +123,7 @@ public final class SkysongCrafting extends JavaPlugin {
         YamlParsingUtils.InstanceTags();
         YamlParsingUtils.loadTierLadders();
         YamlParsingUtils.loadMenuLayouts();
+        YamlParsingUtils.loadVariantSets();
         YamlParsingUtils.initializeWorkbenches();
         initializeRecipes();
     }
@@ -226,6 +227,7 @@ public final class SkysongCrafting extends JavaPlugin {
                 "tags/",
                 "tiers/",
                 "menus/",
+                "variants/",
                 "recipes/",
                 "workstations.yml",
                 "recipe_tags.yml"

@@ -30,7 +30,8 @@ public final class MenuLayoutParser {
             "locked_skill", "<red>Needs {skill}: {level}",
             "missing_cost", "<red>Missing materials",
             "current", "<green>Current look",
-            "click", "<yellow>Click to apply");
+            "click", "<yellow>Click to apply",
+            "one_item", "<red>Put in one item at a time");
 
     /** @param materialExists whether a Bukkit material name exists (a function, so tests need no server) */
     public static MenuLayout parse(String id, ConfigurationSection yaml, Predicate<String> materialExists, Consumer<String> warnings) {
