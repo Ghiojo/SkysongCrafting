@@ -128,6 +128,7 @@ public final class SkysongCrafting extends JavaPlugin {
     public void initializeRecipes(){
         Utils.Instance().getShapedRecipeMap().clear();
         Utils.Instance().getShapelessRecipeMap().clear();
+        Utils.Instance().getAssemblyRecipes().clear();
         // The tags SkysongCrafting registers with SkysongItems; random_id outputs add theirs while loading.
         Utils.Instance().getRequiredStringTags().clear();
         Utils.Instance().getRequiredStringTags().add(Constants.CRAFTING_KEY_STRING);
@@ -140,6 +141,17 @@ public final class SkysongCrafting extends JavaPlugin {
         }
         for(File file : RECIPES_PATH.resolve("smelting").toFile().listFiles()){
             loadRecipeFileSafely(file, catalog);
+        }
+        // Added after the first three folders, so servers that already have recipes/ may not have it yet.
+        File assembly = RECIPES_PATH.resolve("assembly").toFile();
+        if(!assembly.isDirectory() && !assembly.mkdirs()){
+            getLogger().warning("Could not create the recipes/assembly folder.");
+        }
+        File[] assemblyFiles = assembly.listFiles();
+        if(assemblyFiles != null){
+            for(File file : assemblyFiles){
+                loadRecipeFileSafely(file, catalog);
+            }
         }
         RecipeCatalog.publish(catalog.build());
     }

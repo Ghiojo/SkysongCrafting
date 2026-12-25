@@ -1,7 +1,7 @@
 # Icon for the Recipe crafting icon
 icon: "RED_WOOL"
 
-# Type of recipe: SHAPED, SHAPELESS, SHAPED_MARKING or SHAPELESS_MARKING
+# Type of recipe: SHAPED, SHAPELESS, SHAPED_MARKING, SHAPELESS_MARKING or ASSEMBLY
 recipe_type: "SHAPED"
 
 # Craftsman table type the recipe was made for
