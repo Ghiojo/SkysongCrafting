@@ -22,6 +22,7 @@ public class StepData {
     private ItemStack pivotItem;
     private ArrayList<ResultItem> outputItems;
     private Map<String, AssemblyBudget> budgets = Map.of();
+    private Map<String, String> variables = Map.of();
 
     public StepData(ArrayList<MarkedItem> markedItems, ItemStack pivotItem, ArrayList<ResultItem> outputItems) {
         this.markedItems = markedItems;
@@ -52,6 +53,15 @@ public class StepData {
 
     public void setBudgets(Map<String, AssemblyBudget> budgets) {
         this.budgets = budgets == null ? Map.of() : Map.copyOf(budgets);
+    }
+
+    /** Values written as {@code {name}} in step values, such as a variant option's chosen {@code {color}}. */
+    public Map<String, String> getVariables() {
+        return variables;
+    }
+
+    public void setVariables(Map<String, String> variables) {
+        this.variables = variables == null ? Map.of() : Map.copyOf(variables);
     }
 
     public ItemStack getPivotItem() {

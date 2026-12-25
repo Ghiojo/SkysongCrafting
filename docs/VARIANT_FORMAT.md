@@ -54,6 +54,45 @@ An option needs at least one of `template`, `cmd`, `model` and `steps`; they run
 the item. A broken option or category is logged and skipped; a broken set (no `accepts`, an unknown `#tag`,
 no usable category) is not loaded.
 
+### Colour options
+
+An option with `color:` asks the player for a colour first, then runs its steps with `{color}` standing for
+it (an RGB number, which `cmd` colour entries and int tags take) and `{color_hex}` (`#RRGGBB`, for text).
+
+```yaml
+leather_wrap:
+  name: "<gold>Leather wrap"
+  model: "skysong:sword_handle_wrapped"        # optional, as any option
+  cmd:
+    string: { 2: "leather_wrap" }
+    color:  { 1: "{color}" }                  # where the chosen colour goes
+  color:
+    input: [hex, dye]                          # hex, dye, or both (the player picks which)
+    default: "#6B4A2B"                         # in the field, and on the option's icon
+    hex:
+      palette: []                              # empty = any colour, or the only codes allowed
+    dye:
+      accepts: ["#dyes", "dye_pot^1"]          # ^N takes charges instead of the dye
+      tag: dye_color                           # the dye's int tag holding its colour (default)
+      mode: set                                # set, or blend with the item's current colour
+      # current: "pivot;cmd:color:1"           # blend only: where the item's current colour is read
+```
+
+- **Hex code.** A Minecraft dialog screen (Paper's dialog API, 1.21.6+) with a field for the code and a
+  Preview button. Preview shows the real item in that colour (model and custom model data included, so the
+  resource pack draws the new look) with Accept, Change colour and Cancel. A code that isn't six hex digits,
+  or isn't in the palette, shows the field again with the reason.
+- **Dye.** A small menu, the player's own, with a dye slot, a preview slot, Accept and Back. The preview shows
+  the item in the dye's colour (or mixed with the item's, for `blend`). Accept applies the option and always
+  uses the dye up: one item, or its charges for a `^N` dye. Nothing is taken if the change fails. Back, or
+  closing the menu, gives the dye back.
+- With both, a dialog asks which way to pick first. The dialogs can't be closed with Escape; Cancel goes back
+  to the station. The station keeps its item while the player picks, and gives it back if they log out.
+- Skill, current look and costs are checked before the colour is asked for, and again when it is applied.
+  `VariantApplyEvent.getColor()` and `getColorSource()` (`hex` or `dye`) say what was picked.
+
+The dialog texts (`color_dialog`) and the dye menu's slots and buttons (`dye_menu`) are in the menu file.
+
 ### Applying
 
 Clicking an option checks the skill, the current look and the cost, fires `VariantApplyEvent` (another plugin
@@ -79,6 +118,8 @@ A station's menu is a file in `menus/`, named by its file name (`menus/variant_d
 | `filler` | optional item for every other slot; left out, those slots stay empty (still locked) |
 | `buttons` | `back`, `previous`, `page`, `next` (each with a `slot`), and `nothing` (shown in the first content slot when no look applies). A button left out uses the default slot and item. The `page` name reads `{page} / {pages}` |
 | `option_states` | `current_glint` (default true), `locked_name_color` (default `<red>`), `locked_icon` (`none`, or an item shown instead of a locked option's preview) |
+| `color_dialog` | texts of the colour dialog: `title`, `choose`, `hex_button`, `dye_button`, `field`, `preview_button`, `accept_button`, `change_button`, `cancel_button`, `preview_text`, `invalid` (`{typed}`), `not_in_palette` (`{color_hex}`) |
+| `dye_menu` | `title`, `rows`, `dye_slot`, `preview_slot`, `filler`, and `buttons` `accept` and `back` (with slots) |
 | `option_lore` | lines under each option's own lore: `locked_skill` (`{skill}`, `{level}`), `missing_cost`, `current`, `click`, `one_item` (on the `nothing` button when the slot holds a stack). `""` leaves a line out |
 
 Every item (filler, buttons, `locked_icon`) takes `material`, `name`, `lore`, and optionally `item_model`

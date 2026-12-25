@@ -13,6 +13,7 @@ import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.persistence.PersistentDataContainer;
 import org.bukkit.persistence.PersistentDataType;
 import org.skysongdev.skysongCrafting.GUI.AbstractWorkbench;
+import org.skysongdev.skysongCrafting.GUI.DyeMenuGUI;
 import org.skysongdev.skysongCrafting.GUI.VariantGUI;
 import org.skysongdev.skysongCrafting.GUI.WorkbenchGUI;
 import org.skysongdev.skysongCrafting.SkysongCrafting;
@@ -27,6 +28,10 @@ public class GUIListener implements Listener {
     public void onInventoryClick(InventoryClickEvent event) {
         if (event.getInventory().getHolder() instanceof VariantGUI variant) {
             variant.onClick(event);
+            return;
+        }
+        if (event.getInventory().getHolder() instanceof DyeMenuGUI dyeMenu) {
+            dyeMenu.onClick(event);
             return;
         }
         if (!(event.getInventory().getHolder() instanceof AbstractWorkbench)) return;
@@ -77,6 +82,10 @@ public class GUIListener implements Listener {
             variant.onDrag(event);
             return;
         }
+        if (event.getInventory().getHolder() instanceof DyeMenuGUI dyeMenu) {
+            dyeMenu.onDrag(event);
+            return;
+        }
         if (!(event.getInventory().getHolder() instanceof AbstractWorkbench)) return;
         AbstractWorkbench gui = (AbstractWorkbench) event.getInventory().getHolder();
         Player player = (Player) event.getWhoClicked();
@@ -122,8 +131,18 @@ public class GUIListener implements Listener {
     }
 
 
+    /** A player who quits while picking a colour gets the station's item back. */
+    @EventHandler
+    public void onQuit(org.bukkit.event.player.PlayerQuitEvent event){
+        VariantGUI.onQuit(event.getPlayer());
+    }
+
     @EventHandler
     public void onGUIClose(InventoryCloseEvent event){
+        if(event.getInventory().getHolder() instanceof DyeMenuGUI dyeMenu){
+            dyeMenu.onClose((Player) event.getPlayer());
+            return;
+        }
         if(!(event.getInventory().getHolder() instanceof AbstractWorkbench)) return;
         AbstractWorkbench gui = (AbstractWorkbench) event.getInventory().getHolder();
 

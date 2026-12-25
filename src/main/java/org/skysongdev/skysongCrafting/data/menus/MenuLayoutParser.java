@@ -33,6 +33,25 @@ public final class MenuLayoutParser {
             "click", "<yellow>Click to apply",
             "one_item", "<red>Put in one item at a time");
 
+    static final Map<String, String> DEFAULT_DIALOG = Map.ofEntries(
+            Map.entry("title", "Pick a colour"),
+            Map.entry("choose", "How do you want to pick the colour?"),
+            Map.entry("hex_button", "Type a hex code"),
+            Map.entry("dye_button", "Use a dye"),
+            Map.entry("field", "Hex code, such as #6B4A2B"),
+            Map.entry("preview_button", "Preview"),
+            Map.entry("accept_button", "<green>Accept"),
+            Map.entry("change_button", "Change colour"),
+            Map.entry("cancel_button", "<red>Cancel"),
+            Map.entry("preview_text", "{color_hex}"),
+            Map.entry("invalid", "<red>'{typed}' isn't a hex code: write six digits, such as #6B4A2B"),
+            Map.entry("not_in_palette", "<red>{color_hex} isn't one of the colours this look offers"));
+
+    static final MenuLayout.DyeMenu DEFAULT_DYE_MENU = new MenuLayout.DyeMenu("<dark_gray>Put in a dye", 3, 11, 13,
+            Map.of("accept", new MenuLayout.Button(15, ItemSpec.of("LIME_STAINED_GLASS_PANE", "<green>Accept")),
+                    "back", new MenuLayout.Button(18, ItemSpec.of("BARRIER", "<red>Back"))),
+            ItemSpec.of("GRAY_STAINED_GLASS_PANE", " "));
+
     /** @param materialExists whether a Bukkit material name exists (a function, so tests need no server) */
     public static MenuLayout parse(String id, ConfigurationSection yaml, Predicate<String> materialExists, Consumer<String> warnings) {
         String prefix = "Menu menus/" + id + ": ";
@@ -107,12 +126,51 @@ public final class MenuLayoutParser {
                     lore.put(key, loreSection.getString(key, ""));
                 }
             }
+            Map<String, String> dialog = new HashMap<>(DEFAULT_DIALOG);
+            ConfigurationSection dialogSection = yaml.getConfigurationSection("color_dialog");
+            if (dialogSection != null) {
+                for (String key : dialogSection.getKeys(false)) {
+                    if (!DEFAULT_DIALOG.containsKey(key)) {
+                        warnings.accept(prefix + "unknown color_dialog text '" + key + "' (expected " + String.join(", ", new java.util.TreeSet<>(DEFAULT_DIALOG.keySet())) + "); ignored.");
+                        continue;
+                    }
+                    dialog.put(key, dialogSection.getString(key, ""));
+                }
+            }
+            MenuLayout.DyeMenu dyeMenu = yaml.isConfigurationSection("dye_menu")
+                    ? dyeMenu(yaml.getConfigurationSection("dye_menu"), materialExists) : DEFAULT_DYE_MENU;
             return new MenuLayout(id, title, rows, input, content, filler, buttons,
-                    new MenuLayout.OptionStates(glint, lockedColor, lockedIcon), lore);
+                    new MenuLayout.OptionStates(glint, lockedColor, lockedIcon), lore, dialog, dyeMenu);
         } catch (IllegalArgumentException e) {
             warnings.accept(prefix + e.getMessage() + ". Menu not loaded; stations using it are not loaded.");
             return null;
         }
+    }
+
+    private static MenuLayout.DyeMenu dyeMenu(ConfigurationSection section, Predicate<String> materialExists) {
+        MenuLayout.DyeMenu d = DEFAULT_DYE_MENU;
+        int rows = section.getInt("rows", d.rows());
+        if (rows < 1 || rows > 6) throw new IllegalArgumentException("'dye_menu.rows' must be 1 to 6, got " + rows);
+        int size = rows * 9;
+        int dye = section.getInt("dye_slot", d.dyeSlot());
+        int preview = section.getInt("preview_slot", d.previewSlot());
+        SlotList.checkSlot(dye, size, "dye_menu.dye_slot");
+        SlotList.checkSlot(preview, size, "dye_menu.preview_slot");
+        Map<Integer, String> used = new HashMap<>();
+        used.put(dye, "dye_menu.dye_slot");
+        claim(used, preview, "dye_menu.preview_slot");
+        Map<String, MenuLayout.Button> buttons = new LinkedHashMap<>();
+        for (Map.Entry<String, MenuLayout.Button> def : d.buttons().entrySet()) {
+            ConfigurationSection b = section.getConfigurationSection("buttons." + def.getKey());
+            MenuLayout.Button button = b == null ? def.getValue()
+                    : new MenuLayout.Button(b.getInt("slot", def.getValue().slot()), itemSpec(b, "dye_menu button '" + def.getKey() + "'", materialExists));
+            SlotList.checkSlot(button.slot(), size, "dye_menu button '" + def.getKey() + "'");
+            claim(used, button.slot(), "dye_menu button '" + def.getKey() + "'");
+            buttons.put(def.getKey(), button);
+        }
+        ItemSpec filler = section.isConfigurationSection("filler")
+                ? itemSpec(section.getConfigurationSection("filler"), "dye_menu.filler", materialExists) : d.filler();
+        return new MenuLayout.DyeMenu(section.getString("title", d.title()), rows, dye, preview, buttons, filler);
     }
 
     private static void claim(Map<Integer, String> used, int slot, String what) {

@@ -33,7 +33,10 @@ import org.skysongdev.skysongCrafting.data.output.steps.OutputStep;
 import org.skysongdev.skysongCrafting.data.recipe.ConsumptionRule;
 import org.skysongdev.skysongCrafting.data.recipe.RecipeCondition;
 import org.skysongdev.skysongCrafting.data.recipe.SkillRequirement;
+import org.skysongdev.skysongCrafting.data.variants.ColorSpec;
+import org.skysongdev.skysongCrafting.data.variants.ColorText;
 import org.skysongdev.skysongCrafting.data.variants.CostEntry;
+import org.skysongdev.skysongCrafting.data.output.utils.PlaceholderParser;
 import org.skysongdev.skysongCrafting.data.variants.CostPlanner;
 import org.skysongdev.skysongCrafting.data.variants.VariantMenu;
 import org.skysongdev.skysongCrafting.data.variants.VariantOption;
@@ -362,16 +365,22 @@ public class VariantGUI extends AbstractWorkbench {
     private Preview preview(ItemStack input, VariantMenu.Entry entry) {
         return previews.computeIfAbsent(key(entry), k -> {
             try {
-                return new Preview(run(entry.option().steps(), input), null);
+                return new Preview(run(entry.option().steps(), input, defaults(entry.option())), null);
             } catch (OutputException e) {
                 return new Preview(null, e.getMessage());
             }
         });
     }
 
+    /** A colour option's icon shows its default colour. */
+    private static Map<String, String> defaults(VariantOption option) {
+        return option.color() == null ? Map.of() : ColorText.variables(option.color().defaultColor());
+    }
+
     /** Runs an option's steps on a copy of the item; the result is the pivot. */
-    private static ItemStack run(List<OutputStep> steps, ItemStack input) throws OutputException {
+    private static ItemStack run(List<OutputStep> steps, ItemStack input, Map<String, String> variables) throws OutputException {
         StepData data = data(input);
+        data.setVariables(variables);
         for (int i = 0; i < steps.size(); i++) {
             OutputStep step = steps.get(i);
             try {
@@ -390,37 +399,177 @@ public class VariantGUI extends AbstractWorkbench {
         return entry.setId() + "/" + entry.categoryId() + "/" + entry.option().id();
     }
 
-    /** Applies an option: checks again, asks listeners, runs the steps, takes the cost, then swaps the item. */
-    private void apply(Player player, String optionKey) {
-        ItemStack input = inventory.getItem(menu.inputSlot());
-        if (isEmpty(input) || input.getAmount() != 1) return;
-        VariantMenu.Entry entry = null;
+    /** The option behind a click, for the item in the slot now; {@code null} when it no longer applies. */
+    private VariantMenu.Entry find(ItemStack input, String optionKey) {
         for (VariantMenu.Category category : VariantMenu.categories(applicableSets(input))) {
-            for (VariantMenu.Entry candidate : category.entries()) if (key(candidate).equals(optionKey)) entry = candidate;
+            for (VariantMenu.Entry candidate : category.entries()) if (key(candidate).equals(optionKey)) return candidate;
         }
-        if (entry == null) return;
-        VariantOption option = entry.option();
+        return null;
+    }
+
+    /** Checks an option before applying or picking a colour; tells the player and returns false when it can't be used. */
+    private boolean precheck(Player player, ItemStack input, VariantMenu.Entry entry) {
         MiniMessage mm = SkysongCrafting.GetMM();
         OptionState state = state(player, input, entry);
         if (state.current()) {
             player.sendMessage(mm.deserialize(PLUGIN_TAG + "<gray>That is already this item's look."));
-            return;
+            return false;
         }
         if (!state.skillFailures().isEmpty()) {
             List<String> needs = new ArrayList<>();
-            for (String failure : state.skillFailures()) needs.add(failure.replace('\u0000', ':').replace(":", ": "));
+            for (String failure : state.skillFailures()) needs.add(failure.replace("\u0000", ": "));
             player.sendMessage(mm.deserialize(PLUGIN_TAG + "<red>You need <gray>" + mm.escapeTags(String.join(", ", needs))));
+            return false;
+        }
+        if (!state.plan().affordable()) {
+            player.sendMessage(mm.deserialize(PLUGIN_TAG + "<red>Missing materials: <gray>" + mm.escapeTags(String.join(", ", state.plan().missing()))));
+            return false;
+        }
+        return true;
+    }
+
+    /** A click on an option: a colour option asks for the colour first, any other is applied now. */
+    private void apply(Player player, String optionKey) {
+        ItemStack input = inventory.getItem(menu.inputSlot());
+        if (isEmpty(input) || input.getAmount() != 1) return;
+        VariantMenu.Entry entry = find(input, optionKey);
+        if (entry == null || !precheck(player, input, entry)) return;
+        if (entry.option().color() != null) {
+            pickColor(player, optionKey, entry.option().color());
             return;
+        }
+        finish(player, optionKey, null, null, null, -1);
+    }
+
+    // ---- colour options ----
+
+    /** Players picking a colour, by the station they picked it at: its item stays while they pick. */
+    private static final Map<java.util.UUID, VariantGUI> PICKING = new HashMap<>();
+
+    private void pickColor(Player player, String optionKey, ColorSpec spec) {
+        PICKING.put(player.getUniqueId(), this);
+        Runnable hex = () -> {
+            player.closeInventory();
+            ColorDialogs.typeHex(player, menu, spec, ColorText.hex(spec.defaultColor()), null,
+                    rgb -> colorPreview(optionKey, rgb),
+                    rgb -> {
+                        finish(player, optionKey, rgb, "hex", null, -1);
+                        endPick(player);
+                    },
+                    () -> endPick(player));
+        };
+        Runnable dye = () -> {
+            DyeMenuGUI dyeMenu = new DyeMenuGUI(menu.dyeMenu(),
+                    item -> {
+                        Integer rgb = dyeColor(spec, item);
+                        return rgb == null ? null : colorPreview(optionKey, rgb).item();
+                    },
+                    (inv, slot) -> {
+                        Integer rgb = dyeColor(spec, inv.getItem(slot));
+                        return rgb != null && finish(player, optionKey, rgb, "dye", inv, slot);
+                    },
+                    () -> endPick(player));
+            player.openInventory(dyeMenu.getInventory());
+        };
+        if (spec.inputs().size() > 1) {
+            player.closeInventory();
+            ColorDialogs.choose(player, menu, hex, dye, () -> endPick(player));
+        } else if (spec.inputs().contains(ColorSpec.Input.HEX)) {
+            hex.run();
+        } else {
+            dye.run();
+        }
+    }
+
+    /** Back to the station after picking (or cancelling). */
+    private void endPick(Player player) {
+        if (PICKING.get(player.getUniqueId()) != this) return;
+        PICKING.remove(player.getUniqueId());
+        if (!player.isOnline()) return;
+        player.openInventory(inventory);
+        refresh(player);
+    }
+
+    /** A player who quits while picking: the station's item goes back to them if no one else is looking. */
+    public static void onQuit(Player player) {
+        VariantGUI gui = PICKING.remove(player.getUniqueId());
+        if (gui != null && gui.inventory.getViewers().isEmpty()) gui.ReturnItems(player);
+    }
+
+    /** The station keeps its item while someone is picking a colour for it, even with no one looking. */
+    @Override
+    public void ReturnItems(Player player) {
+        if (PICKING.containsValue(this)) return;
+        super.ReturnItems(player);
+    }
+
+    /** The item with the option applied in a colour. */
+    private ColorDialogs.Preview colorPreview(String optionKey, int rgb) {
+        ItemStack input = inventory.getItem(menu.inputSlot());
+        if (isEmpty(input)) return new ColorDialogs.Preview(null, "the item is no longer in the station");
+        VariantMenu.Entry entry = find(input, optionKey);
+        if (entry == null) return new ColorDialogs.Preview(null, "this look no longer applies to the item");
+        try {
+            return new ColorDialogs.Preview(run(entry.option().steps(), input, ColorText.variables(rgb)), null);
+        } catch (OutputException e) {
+            return new ColorDialogs.Preview(null, e.getMessage());
+        }
+    }
+
+    /** A dye's colour for this option (blended with the item's when the option says so); {@code null} when it isn't an accepted dye. */
+    private Integer dyeColor(ColorSpec spec, ItemStack dye) {
+        if (isEmpty(dye) || spec.dyeFor(SkysongApis.craftingId(dye)) == null) return null;
+        OptionalInt rgb = SkysongApis.items().tags().getInt(dye, spec.dyeTag());
+        if (rgb.isEmpty()) return null;
+        if (!spec.blend()) return rgb.getAsInt() & 0xFFFFFF;
+        ItemStack input = inventory.getItem(menu.inputSlot());
+        if (isEmpty(input)) return null;
+        try {
+            org.bukkit.Color current = PlaceholderParser.resolveColor(spec.current(), data(input), "the item's current colour");
+            return current.mixColors(org.bukkit.Color.fromRGB(rgb.getAsInt() & 0xFFFFFF)).asRGB();
+        } catch (OutputException e) {
+            return rgb.getAsInt() & 0xFFFFFF;
+        }
+    }
+
+    /**
+     * Applies an option: checks again, asks listeners, runs the steps, takes the cost (and the dye), then swaps
+     * the item. Nothing is taken unless the steps produced an item.
+     *
+     * @param color   the picked colour for a colour option, else {@code null}
+     * @param dyeInv  the dye menu holding the dye that pays for the colour, else {@code null}
+     * @return whether it was applied
+     */
+    private boolean finish(Player player, String optionKey, Integer color, String source, org.bukkit.inventory.Inventory dyeInv, int dyeSlot) {
+        ItemStack input = inventory.getItem(menu.inputSlot());
+        if (isEmpty(input) || input.getAmount() != 1) return false;
+        VariantMenu.Entry entry = find(input, optionKey);
+        if (entry == null || !precheck(player, input, entry)) return false;
+        VariantOption option = entry.option();
+        MiniMessage mm = SkysongCrafting.GetMM();
+
+        ConsumptionRule dyeRule = null;
+        if (dyeInv != null) {
+            ItemStack dye = dyeInv.getItem(dyeSlot);
+            CostEntry accepted = isEmpty(dye) || option.color() == null ? null : option.color().dyeFor(SkysongApis.craftingId(dye));
+            if (accepted == null) return false;
+            dyeRule = accepted.rule();
+            if (dyeRule.getKind() == ConsumptionRule.Kind.CHARGES
+                    && SkysongApis.items().charges().get(dye).orElse(-1) < dyeRule.getCharges()) {
+                player.sendMessage(mm.deserialize(PLUGIN_TAG + "<red>That dye has no charges left."));
+                return false;
+            }
         }
 
         List<VariantCost> costs = new ArrayList<>();
         for (CostEntry cost : option.costs()) costs.add(new VariantCost(cost.ingredient(), cost.amount()));
         WorkstationInfo workstation = reference == null ? null : reference.toInfo();
-        VariantApplyEvent event = new VariantApplyEvent(player, workstation, input, entry.setId(), entry.categoryId(), option.id(), costs);
+        VariantApplyEvent event = new VariantApplyEvent(player, workstation, input, entry.setId(), entry.categoryId(), option.id(),
+                costs, color, source);
         Bukkit.getPluginManager().callEvent(event);
         if (event.isCancelled()) {
             player.sendMessage(mm.deserialize(PLUGIN_TAG + "<red>").append(event.getCancelMessage().orElse(Component.text("You can't change this item right now."))));
-            return;
+            return false;
         }
         List<CostEntry> allCosts = new ArrayList<>(option.costs());
         try {
@@ -430,30 +579,47 @@ public class VariantGUI extends AbstractWorkbench {
         } catch (IllegalArgumentException e) {
             SkysongCrafting.Instance().getLogger().warning("A VariantApplyEvent listener added a cost that can't be read: " + e.getMessage());
             player.sendMessage(mm.deserialize(PLUGIN_TAG + "<red>Could not change the item: <gray>a cost can't be read."));
-            return;
+            return false;
         }
         CostPlanner.Plan plan = CostPlanner.plan(allCosts, stacks(player.getInventory()));
         if (!plan.affordable()) {
             player.sendMessage(mm.deserialize(PLUGIN_TAG + "<red>Missing materials: <gray>" + mm.escapeTags(String.join(", ", plan.missing()))));
-            return;
+            return false;
         }
         ItemStack result;
         try {
-            result = run(option.steps(), input);
+            result = run(option.steps(), input, color == null ? Map.of() : ColorText.variables(color));
         } catch (OutputException e) {
             player.sendMessage(mm.deserialize(PLUGIN_TAG + "<red>Could not change the item: <gray>" + mm.escapeTags(e.getMessage())));
             SkysongCrafting.Instance().getLogger().warning("Variant '" + optionKey + "' refused for " + player.getName() + ": " + e.getMessage());
-            return;
+            return false;
         }
         ItemStack before = input.clone();
         if (!pay(player, plan)) {
             player.sendMessage(mm.deserialize(PLUGIN_TAG + "<red>Missing materials."));
-            return;
+            return false;
         }
+        if (dyeInv != null) useDye(player, dyeInv, dyeSlot, dyeRule);
         inventory.setItem(menu.inputSlot(), result);
         Bukkit.getPluginManager().callEvent(new VariantAppliedEvent(player, workstation, before, result,
                 entry.setId(), entry.categoryId(), option.id()));
         playSound(player, option.sound());
+        return true;
+    }
+
+    /** A dye is always used up: one item, or its charges for a ^N dye. */
+    private static void useDye(Player player, org.bukkit.inventory.Inventory inv, int slot, ConsumptionRule rule) {
+        ItemStack dye = inv.getItem(slot);
+        if (isEmpty(dye)) return;
+        if (rule.getKind() == ConsumptionRule.Kind.CHARGES) {
+            SkysongApis.items().charges().add(player, dye, -rule.getCharges());
+            inv.setItem(slot, dye);
+        } else if (dye.getAmount() > 1) {
+            dye.setAmount(dye.getAmount() - 1);
+            inv.setItem(slot, dye);
+        } else {
+            inv.setItem(slot, null);
+        }
     }
 
     /** Takes the planned items and charges from the player's inventory; false (nothing taken) if it changed. */

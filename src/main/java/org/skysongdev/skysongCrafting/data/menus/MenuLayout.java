@@ -17,11 +17,33 @@ import java.util.Map;
  * @param optionLore   lines added under each option's own lore, by name (locked_skill, missing_cost, current, click, one_item)
  */
 public record MenuLayout(String id, String title, int rows, int inputSlot, List<Integer> contentSlots, ItemSpec filler,
-                         Map<String, Button> buttons, OptionStates states, Map<String, String> optionLore) {
+                         Map<String, Button> buttons, OptionStates states, Map<String, String> optionLore,
+                         Map<String, String> colorDialog, DyeMenu dyeMenu) {
     public MenuLayout {
         contentSlots = List.copyOf(contentSlots);
         buttons = Map.copyOf(buttons);
         optionLore = Map.copyOf(optionLore);
+        colorDialog = Map.copyOf(colorDialog);
+    }
+
+    /**
+     * The small menu where a player puts in a dye for a colour option; each player gets their own.
+     *
+     * @param buttons accept and back, with slots
+     */
+    public record DyeMenu(String title, int rows, int dyeSlot, int previewSlot, Map<String, Button> buttons, ItemSpec filler) {
+        public DyeMenu {
+            buttons = Map.copyOf(buttons);
+        }
+
+        public int size() {
+            return rows * 9;
+        }
+    }
+
+    /** A text of the colour dialog (see the menu file's {@code color_dialog}). */
+    public String dialog(String name) {
+        return colorDialog.getOrDefault(name, "");
     }
 
     /** @param slot {@code -1} for a button without a slot of its own ({@code nothing}) */

@@ -135,8 +135,15 @@ public class LoreStep extends OutputStep {
      * Replaces every {@code {reference;data}} in the line with its value, escaped so a value
      * read from an item can't add MiniMessage formatting of its own.
      */
+    private static java.util.Map<String, String> escaped(java.util.Map<String, String> variables) {
+        java.util.Map<String, String> safe = new java.util.HashMap<>();
+        variables.forEach((k, v) -> safe.put(k, MiniMessage.miniMessage().escapeTags(v)));
+        return safe;
+    }
+
     static String fillPlaceholders(String line, StepData stepData) throws OutputException {
-        Matcher matcher = INLINE_PLACEHOLDER.matcher(line);
+        // variables such as {color} first; their values are plain text
+        Matcher matcher = INLINE_PLACEHOLDER.matcher(PlaceholderParser.substitute(line, escaped(stepData.getVariables())));
         StringBuilder filled = new StringBuilder();
         while (matcher.find()) {
             String value = MiniMessage.miniMessage().escapeTags(PlaceholderParser.resolve(matcher.group(1), stepData));
