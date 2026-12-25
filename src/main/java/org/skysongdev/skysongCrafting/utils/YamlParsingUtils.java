@@ -1,5 +1,7 @@
 package org.skysongdev.skysongCrafting.utils;
 
+import org.skysongdev.skysongCrafting.data.menus.MenuLayout;
+import org.skysongdev.skysongCrafting.data.menus.MenuLayoutParser;
 import org.skysongdev.skysongCrafting.data.tiers.TierLadder;
 import org.skysongdev.skysongCrafting.data.tiers.TierLadderParser;
 import org.bukkit.Bukkit;
@@ -117,6 +119,29 @@ public class YamlParsingUtils {
             TierLadder ladder = TierLadderParser.parse(id, YamlConfiguration.loadConfiguration(file), skillLookup(), levelOrder,
                     Instance().getTagMap(), SkysongApis.items().tags()::exists, SkysongCrafting.Instance().getLogger()::warning);
             if(ladder != null) Instance().getTierLadders().put(id, ladder);
+        }
+    }
+
+    /** Loads menus/*.yml, the variant station menus. A broken file is skipped with a warning. */
+    public static void loadMenuLayouts(){
+        Instance().getMenuLayouts().clear();
+        File folder = MENUS_PATH.toFile();
+        if(!folder.isDirectory() && !folder.mkdirs()){
+            SkysongCrafting.Instance().getLogger().warning("Could not create the menus folder.");
+            return;
+        }
+        File[] files = folder.listFiles();
+        if(files == null) return;
+        Arrays.sort(files);
+        for(File file : files){
+            String fileName = file.getName();
+            String lower = fileName.toLowerCase(Locale.ROOT);
+            if(!file.isFile() || !(lower.endsWith(".yml") || lower.endsWith(".yaml"))) continue;
+            String id = fileName.substring(0, fileName.lastIndexOf('.'));
+            MenuLayout menu = MenuLayoutParser.parse(id, YamlConfiguration.loadConfiguration(file),
+                    name -> Material.matchMaterial(name) != null && Material.matchMaterial(name).isItem(),
+                    SkysongCrafting.Instance().getLogger()::warning);
+            if(menu != null) Instance().getMenuLayouts().put(id, menu);
         }
     }
 

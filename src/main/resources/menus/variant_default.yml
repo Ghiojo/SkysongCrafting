@@ -1,0 +1,33 @@
+# The menu of a variant station (gui_layout: VARIANT). Stations pick a menu with  menu: variant_default
+# Slots count from 0, left to right and top to bottom (a 6-row menu has slots 0-53).
+
+title: "<dark_gray>{station}"
+rows: 6
+# Where the player puts the item.
+input_slot: 10
+# Where categories and options go, filled in order: 20 per page. Ranges and single slots, comma separated.
+content_slots: "12-16,21-25,30-34,39-43"
+# Every slot nothing else uses. Leave out to keep them empty (they stay locked either way).
+filler: { material: GRAY_STAINED_GLASS_PANE, name: " " }
+
+# Each button is an item: material, name, lore, and optionally item_model ("namespace:path") and
+# custom_model_data { floats: [], strings: [], flags: [], colors: ["#RRGGBB"] } to match a resource pack.
+buttons:
+  back:      { slot: 45, material: BARRIER, name: "<red>Back to categories" }   # only with several categories
+  previous:  { slot: 49, material: ARROW, name: "<green>Previous page" }        # only when there is one
+  page:      { slot: 50, material: PAPER, name: "<gray>Page {page} / {pages}" }
+  next:      { slot: 51, material: ARROW, name: "<green>Next page" }            # only when there is one
+  nothing:   { material: RED_STAINED_GLASS_PANE, name: "<red>Nothing to change on this item" }   # in the first content slot
+
+# How an option's icon (the real item with that look) shows its state.
+option_states:
+  current_glint: true                        # enchantment glint on the current look
+  locked_name_color: "<red>"                 # name colour of an option the player can't use
+  locked_icon: none                          # or an item (material, name...) to show instead of locked previews
+
+# Lines added under each option's own lore. "" leaves a line out.
+option_lore:
+  locked_skill: "<red>Needs {skill}: {level}"
+  missing_cost: "<red>Missing materials"
+  current: "<green>Current look"
+  click: "<yellow>Click to apply"

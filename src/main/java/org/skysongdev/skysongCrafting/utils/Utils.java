@@ -1,5 +1,6 @@
 package org.skysongdev.skysongCrafting.utils;
 
+import org.skysongdev.skysongCrafting.data.menus.MenuLayout;
 import org.skysongdev.skysongCrafting.data.tiers.TierLadder;
 import org.skysongdev.skysongCrafting.data.MaterialCount;
 import org.bukkit.inventory.Inventory;
@@ -21,6 +22,7 @@ public class Utils {
     // Assembly recipes, matched by rule; highest priority first, then by id.
     private static final List<AssemblyRecipeInstance> assemblyRecipes = new ArrayList<>();
     private final Map<String, TierLadder> tierLadders = new java.util.LinkedHashMap<>();
+    private final Map<String, MenuLayout> menuLayouts = new java.util.LinkedHashMap<>();
 
     //Workstation Types
     private static Map<String, Workstation> workstationTypes;
@@ -71,6 +73,11 @@ public class Utils {
     /** Tier ladders by file name without extension (tiers/cooking_ingredients.yml is cooking_ingredients). */
     public Map<String, TierLadder> getTierLadders() {
         return tierLadders;
+    }
+
+    /** Variant station menus by file name without extension (menus/variant_default.yml is variant_default). */
+    public Map<String, MenuLayout> getMenuLayouts() {
+        return menuLayouts;
     }
 
     public Map<String, ArrayList<String>> getTagMap() {
