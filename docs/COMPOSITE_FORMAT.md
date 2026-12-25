@@ -58,6 +58,20 @@ steps:                             # executed in this order
 | `values` | list; number tags **sum** every entry, other tags take the first. Not needed for `remove`. |
 | `duration` / `after` / `every` | optional, see [Timed changes](#timed-changes) |
 
+**Array tags** (`string_array`, `int_array`, `float_array`, `bool_array`): `set` replaces the array with every
+value of every entry (a whole array, such as `marked:*;tag:effects`, adds all of its values), `add` appends them,
+and `remove` takes those values out, or removes the whole tag when there are no `values`. A `distinct` tag keeps
+each value once (repeats are dropped, the first kept). An array holds at most 64 values; a craft that would go
+past that is refused. Array tags can only be changed right away: `duration`, `after` and `every` are refused.
+
+```yaml
+# gather every ingredient's effects into the dish
+- type: tag
+  operation: set
+  tag_id: effects
+  values: ["role:ingredients:*;tag:effects"]
+```
+
 ### `trait` — add or remove a SkysongItems trait
 | Key | Values |
 |---|---|
@@ -292,7 +306,7 @@ Any `values` entry or `index` may be a placeholder. A placeholder contains a `;`
 
 | Part | Options |
 |---|---|
-| reference | `marked:N` — the N-th marked item · `pivot` — the item being edited |
+| reference | `marked:N` — the N-th marked item · `pivot` — the item being edited · `role:NAME:N` — the N-th item an assembly input role took · `marked:*` / `role:NAME:*` — every such item, gathered (below) · `budget:ID` — an assembly budget (below) |
 | data | `tag:TAG_ID` · `tag:TAG_ID:I` (I-th value of an array tag) · `tag:TAG_ID:size` (number of values in an array tag) · `material` (e.g. SHIELD) · `amount` (stack size) · `cmd:float:I` · `cmd:string:I` · `cmd:boolean:I` · `cmd:color:I` (RGB integer) · `cmd:floats` / `cmd:strings` / `cmd:booleans` / `cmd:colors` (count) · `uuid` (random id) |
 
 Examples: `marked:1;tag:dye_color`, `pivot;cmd:colors` (the next free colour slot), `pivot;uuid`.
@@ -306,6 +320,15 @@ conditions) they are joined with `, `, e.g. `regen, haste`. An array tag the ite
 reads as an empty array (`size` 0), as SkysongItems treats it. `tag:TAG_ID:I` counts from 0 and
 refuses the craft when the array has no entry `I`; `:I` and `:size` on a tag that isn't an array
 also refuse it.
+
+**Gathering** (`marked:*;DATA`, `role:NAME:*;DATA`): DATA is read from each of those items in marked order
+and the results become one array, like an array tag: the `cmd` and `tag` steps write each value, everywhere
+else they are joined with `, `. An array tag adds all its values; an item without a (single-value) tag adds
+nothing instead of refusing the craft. `role:...` only works in assembly recipes, which mark every input with
+the role that took it.
+
+**Budgets** (`budget:ID;used`, `;capacity`, `;left`, `;minimum`): an assembly recipe's budget as checked when
+the craft was clicked, capacity after listeners' changes. Example lore line: `"<gray>Meal space: {budget:meal_space;used}"`.
 
 ## What happens when something is wrong
 

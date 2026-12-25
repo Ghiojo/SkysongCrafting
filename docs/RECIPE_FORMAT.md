@@ -132,7 +132,9 @@ carrot, the same as consumption everywhere else. Two roles that accept the same 
 order then decides which role takes it.
 
 Every input is marked, numbered in grid order (left to right, top to bottom), so `conditions` and composite
-outputs read them as `marked:0`, `marked:1`, … without a `marking_pattern`. The grid is checked again when the
+outputs read them as `marked:0`, `marked:1`, … without a `marking_pattern`. Each also remembers the role that
+took it, so composite outputs can read `role:ingredients:0`, gather `role:ingredients:*;tag:effects` from every
+ingredient, or read `budget:meal_space;used` (see [Placeholders](COMPOSITE_FORMAT.md#placeholders)). The grid is checked again when the
 craft button is clicked; if it no longer fits, the craft is refused and nothing is consumed.
 
 ### Budgets

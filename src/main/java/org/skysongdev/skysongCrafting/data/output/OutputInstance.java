@@ -36,6 +36,14 @@ public abstract class OutputInstance {
      */
     public abstract ArrayList<ResultItem> getOutput(ArrayList<MarkedItem> markedItems) throws OutputException;
 
+    /**
+     * Same as {@link #getOutput(ArrayList)}, for an assembly craft whose budgets composite steps may read
+     * ({@code budget:ID;used}). Only composite outputs read them.
+     */
+    public ArrayList<ResultItem> getOutput(ArrayList<MarkedItem> markedItems, java.util.List<org.skysongdev.skysongCrafting.api.AssemblyBudget> budgets) throws OutputException {
+        return getOutput(markedItems);
+    }
+
     public abstract ArrayList<String> getOutputStrings();
 
     /**

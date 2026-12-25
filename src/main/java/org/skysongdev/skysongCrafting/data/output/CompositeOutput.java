@@ -27,7 +27,15 @@ public class CompositeOutput extends OutputInstance{
 
     @Override
     public ArrayList<ResultItem> getOutput(ArrayList<MarkedItem> markedItems) throws OutputException {
+        return getOutput(markedItems, java.util.List.of());
+    }
+
+    @Override
+    public ArrayList<ResultItem> getOutput(ArrayList<MarkedItem> markedItems, java.util.List<org.skysongdev.skysongCrafting.api.AssemblyBudget> budgets) throws OutputException {
         StepData data = new StepData(markedItems, null, new ArrayList<>());
+        java.util.Map<String, org.skysongdev.skysongCrafting.api.AssemblyBudget> byId = new java.util.LinkedHashMap<>();
+        for (org.skysongdev.skysongCrafting.api.AssemblyBudget budget : budgets) byId.put(budget.id(), budget);
+        data.setBudgets(byId);
         for (int i = 0; i < steps.size(); i++) {
             OutputStep step = steps.get(i);
             try {

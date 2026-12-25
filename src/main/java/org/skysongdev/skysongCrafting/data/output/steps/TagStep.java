@@ -9,6 +9,7 @@ import org.skysongdev.skysongitems.api.ItemTags;
 import org.skysongdev.skysongitems.api.TagType;
 import org.skysongdev.skysongitems.api.TimerChange;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.OptionalInt;
@@ -17,7 +18,7 @@ import java.util.OptionalInt;
  * Edits a SkysongItems tag on the pivot item.
  * <pre>
  *   - type: tag
- *     operation: set | add | remove
+ *     operation: set | add | remove      # on an array tag: replace / append / take out these values
  *     tag_id: layer_count
  *     values: ["1"]                       # set/add only; numeric tags sum all values, others take the first
  *     duration: 24h                       # optional, at most one of duration / after / every (see StepTiming)
@@ -74,10 +75,12 @@ public class TagStep extends OutputStep {
             throw new OutputException("'" + tagId + "' is not a tag registered in SkysongItems");
         }
         TagType type = foundType.get();
-        if (type.isArray()) {
-            throw new OutputException("'" + tagId + "' is an array tag, which the tag step can't edit yet");
-        }
         ItemStack item = requirePivot(stepData);
+        if (type.isArray()) {
+            editArray(tags, type, item, stepData);
+            stepData.setPivotItem(item);
+            return stepData;
+        }
 
         if (operation == Operation.ADD && type != TagType.INT && type != TagType.FLOAT) {
             throw new OutputException("'add' only works on number tags; '" + tagId + "' is not a number tag (use 'set')");
@@ -119,6 +122,68 @@ public class TagStep extends OutputStep {
         }
         stepData.setPivotItem(item);
         return stepData;
+    }
+
+    /**
+     * An array tag: {@code set} replaces it with every value (whole arrays, such as {@code marked:*;tag:effects},
+     * add all of theirs), {@code add} appends them, {@code remove} takes those values out, or the whole tag
+     * when there are no values. A distinct tag keeps each value once. Only right away, not timed.
+     */
+    private void editArray(ItemTags tags, TagType type, ItemStack item, StepData stepData) throws OutputException {
+        if (timing.kind() != StepTiming.Kind.NOW) {
+            throw new OutputException("'" + tagId + "' is an array tag, which the tag step can only change right away (no duration, after or every)");
+        }
+        TagType element = type.elementType();
+        try {
+            if (operation == Operation.REMOVE && (values == null || values.isEmpty())) {
+                if (!tags.remove(item, tagId)) throw new OutputException("item has no '" + tagId + "' tag to remove");
+                return;
+            }
+            List<Object> written = arrayValues(element, stepData);
+            List<Object> current = currentArray(tags, type, item);
+            List<Object> result = switch (operation) {
+                case SET -> ArrayWrite.combine(List.of(), written, tags.isDistinct(tagId), tagId);
+                case ADD -> ArrayWrite.combine(current, written, tags.isDistinct(tagId), tagId);
+                case REMOVE -> ArrayWrite.without(current, written);
+            };
+            tags.set(item, tagId, result);
+        } catch (IllegalArgumentException e) {
+            throw new OutputException("SkysongItems refused to change '" + tagId + "': " + e.getMessage());
+        } catch (AbstractMethodError | NoSuchMethodError e) {
+            throw newerSkysongItemsNeeded();
+        }
+    }
+
+    /** Every value the step writes, each converted to the array's element type. */
+    private List<Object> arrayValues(TagType element, StepData stepData) throws OutputException {
+        if (values == null || values.isEmpty()) {
+            throw new OutputException("'" + operation.name().toLowerCase() + "' on tag '" + tagId + "' needs at least one entry in 'values'");
+        }
+        String what = "value for tag '" + tagId + "'";
+        List<Object> converted = new ArrayList<>();
+        for (String value : values) {
+            for (String one : PlaceholderParser.resolveValues(value, stepData).values()) {
+                converted.add(switch (element) {
+                    case INT -> Math.round(PlaceholderParser.toFloat(one, value, what));
+                    case FLOAT -> PlaceholderParser.toFloat(one, value, what);
+                    case BOOL -> PlaceholderParser.toBoolean(one, value, what);
+                    case STRING -> one;
+                    default -> throw new OutputException("tag '" + tagId + "' has a type this step cannot edit (" + element + ")");
+                });
+            }
+        }
+        return converted;
+    }
+
+    private List<Object> currentArray(ItemTags tags, TagType type, ItemStack item) throws OutputException {
+        Optional<List<?>> current = switch (type) {
+            case INT_ARRAY -> tags.getIntArray(item, tagId).map(l -> l);
+            case FLOAT_ARRAY -> tags.getFloatArray(item, tagId).map(l -> l);
+            case BOOL_ARRAY -> tags.getBoolArray(item, tagId).map(l -> l);
+            case STRING_ARRAY -> tags.getStringArray(item, tagId).map(l -> l);
+            default -> throw new OutputException("tag '" + tagId + "' has a type this step cannot edit (" + type + ")");
+        };
+        return new ArrayList<Object>(current.orElse(List.of()));
     }
 
     /** The change for a while, later or on a repeat; the values are read now, at craft time. */

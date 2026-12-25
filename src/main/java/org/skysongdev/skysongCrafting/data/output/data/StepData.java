@@ -1,5 +1,7 @@
 package org.skysongdev.skysongCrafting.data.output.data;
 
+import java.util.Map;
+import org.skysongdev.skysongCrafting.api.AssemblyBudget;
 import org.bukkit.inventory.ItemStack;
 import org.skysongdev.skysongCrafting.data.MarkedItem;
 import org.skysongdev.skysongCrafting.data.item.ResultItem;
@@ -19,6 +21,7 @@ public class StepData {
     private ArrayList<MarkedItem> markedItems;
     private ItemStack pivotItem;
     private ArrayList<ResultItem> outputItems;
+    private Map<String, AssemblyBudget> budgets = Map.of();
 
     public StepData(ArrayList<MarkedItem> markedItems, ItemStack pivotItem, ArrayList<ResultItem> outputItems) {
         this.markedItems = markedItems;
@@ -40,6 +43,15 @@ public class StepData {
 
     public void setOutputItems(ArrayList<ResultItem> outputItems) {
         this.outputItems = outputItems;
+    }
+
+    /** The craft's assembly budgets by id, for {@code budget:ID;used} placeholders; empty outside assembly crafts. */
+    public Map<String, AssemblyBudget> getBudgets() {
+        return budgets;
+    }
+
+    public void setBudgets(Map<String, AssemblyBudget> budgets) {
+        this.budgets = budgets == null ? Map.of() : Map.copyOf(budgets);
     }
 
     public ItemStack getPivotItem() {
