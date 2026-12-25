@@ -55,6 +55,10 @@ registered with SkysongItems by SkysongCrafting.
 - `SHAPED`: `pattern` is a 5×5 grid of ids, `""` for an empty slot.
 - `SHAPELESS`: `inputs` is a list of ids in any order; `dye*2` means two slots holding dye.
 - `#tag_id` in either accepts any item listed in `tags/<file>.yaml`.
+  A tag file may list other tags as `#other_tag`: it then holds every item of that tag too, followed through
+  tags of tags, so `cooking_ingredients` can be `["#unskilled_ingredients", "#novice_ingredients", "salt"]`.
+  A loop (a tag that ends up inside itself) is logged, naming the loop, and cut; a `#tag` that doesn't exist is
+  logged and skipped.
 
 ### Consumption suffixes
 
