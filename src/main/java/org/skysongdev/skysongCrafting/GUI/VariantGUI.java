@@ -320,6 +320,11 @@ public class VariantGUI extends AbstractWorkbench {
 
     /** The station's sets that apply to the item: accepts its crafting id and its where checks pass. */
     private List<VariantSet> applicableSets(ItemStack item) {
+        return applicableSets(sets, item);
+    }
+
+    /** The sets that apply to the item, in order: each accepts its crafting id and its where checks pass. */
+    public static List<VariantSet> applicableSets(List<VariantSet> sets, ItemStack item) {
         String id = SkysongApis.craftingId(item);
         List<VariantSet> applicable = new ArrayList<>();
         for (VariantSet set : sets) {
@@ -329,7 +334,8 @@ public class VariantGUI extends AbstractWorkbench {
         return applicable;
     }
 
-    private static boolean holds(List<RecipeCondition> checks, ItemStack item) {
+    /** Whether every check holds on the item, read as {@code marked:0}; a check that can't be read fails. */
+    public static boolean holds(List<RecipeCondition> checks, ItemStack item) {
         StepData data = data(item);
         for (RecipeCondition check : checks) {
             try {
@@ -347,18 +353,23 @@ public class VariantGUI extends AbstractWorkbench {
 
     private OptionState state(Player player, ItemStack input, VariantMenu.Entry entry) {
         VariantOption option = entry.option();
-        List<String> skillFailures = new ArrayList<>();
-        if (!option.skills().isEmpty()) {
-            Optional<CharacterId> character = SkysongApis.stats().profiles().active(player.getUniqueId());
-            for (SkillRequirement requirement : option.skills()) {
-                SkillRequirement.Check check = requirement.check(SkysongApis.stats().skills(), character);
-                if (!check.met()) skillFailures.add(check.skillName() + "\u0000" + check.requiredLevel());
-            }
-        }
+        List<String> skillFailures = skillFailures(player, option);
         boolean current = option.currentWhen() != null && holds(List.of(option.currentWhen()), input);
         CostPlanner.Plan plan = CostPlanner.plan(option.costs(), stacks(player.getInventory()));
         String error = preview(input, entry).error();
         return new OptionState(skillFailures, plan, current, error);
+    }
+
+    /** One entry per skill requirement the player doesn't meet: skill name, a NUL, the level needed. */
+    public static List<String> skillFailures(Player player, VariantOption option) {
+        List<String> failures = new ArrayList<>();
+        if (option.skills().isEmpty()) return failures;
+        Optional<CharacterId> character = SkysongApis.stats().profiles().active(player.getUniqueId());
+        for (SkillRequirement requirement : option.skills()) {
+            SkillRequirement.Check check = requirement.check(SkysongApis.stats().skills(), character);
+            if (!check.met()) failures.add(check.skillName() + "\u0000" + check.requiredLevel());
+        }
+        return failures;
     }
 
     /** The item with the option applied, run once per item and option. */
@@ -379,8 +390,13 @@ public class VariantGUI extends AbstractWorkbench {
 
     /** Runs an option's steps on a copy of the item; the result is the pivot. */
     private static ItemStack run(List<OutputStep> steps, ItemStack input, Map<String, String> variables) throws OutputException {
+        return run(steps, input, variables, List.of());
+    }
+
+    private static ItemStack run(List<OutputStep> steps, ItemStack input, Map<String, String> variables, List<String> paidCosts) throws OutputException {
         StepData data = data(input);
         data.setVariables(variables);
+        data.setPaidCosts(paidCosts);
         for (int i = 0; i < steps.size(); i++) {
             OutputStep step = steps.get(i);
             try {
@@ -586,9 +602,18 @@ public class VariantGUI extends AbstractWorkbench {
             player.sendMessage(mm.deserialize(PLUGIN_TAG + "<red>Missing materials: <gray>" + mm.escapeTags(String.join(", ", plan.missing()))));
             return false;
         }
+        List<String> paid = new ArrayList<>();
+        for (CostPlanner.Take take : plan.takes()) {
+            String id = SkysongApis.craftingId(player.getInventory().getItem(take.slot()));
+            for (int n = 0; n < take.amount() && id != null; n++) paid.add(id);
+        }
+        if (dyeInv != null && dyeRule.getKind() == ConsumptionRule.Kind.CONSUME) {
+            String id = SkysongApis.craftingId(dyeInv.getItem(dyeSlot));
+            if (id != null) paid.add(id);
+        }
         ItemStack result;
         try {
-            result = run(option.steps(), input, color == null ? Map.of() : ColorText.variables(color));
+            result = run(option.steps(), input, color == null ? Map.of() : ColorText.variables(color), paid);
         } catch (OutputException e) {
             player.sendMessage(mm.deserialize(PLUGIN_TAG + "<red>Could not change the item: <gray>" + mm.escapeTags(e.getMessage())));
             SkysongCrafting.Instance().getLogger().warning("Variant '" + optionKey + "' refused for " + player.getName() + ": " + e.getMessage());
@@ -648,7 +673,8 @@ public class VariantGUI extends AbstractWorkbench {
         return true;
     }
 
-    private static List<CostPlanner.Stack> stacks(PlayerInventory inv) {
+    /** The player's inventory as the cost planner sees it. */
+    public static List<CostPlanner.Stack> stacks(PlayerInventory inv) {
         List<CostPlanner.Stack> stacks = new ArrayList<>();
         ItemStack[] contents = inv.getStorageContents();
         for (int slot = 0; slot < contents.length; slot++) {

@@ -31,6 +31,13 @@ class ConstituentsTest {
     }
 
     @Test
+    void variantCostsAreListedById() {
+        List<Constituents.Input> paid = List.of(new Constituents.Input("Silver_Platter", null, null, List.of()),
+                new Constituents.Input("fresh_herbs", null, null, List.of()));
+        assertEquals(List.of("silver_platter", "fresh_herbs"), Constituents.list(paid, ALL, KEEP, Set.of()));
+    }
+
+    @Test
     void rolesNarrowTheInputs() {
         assertEquals(List.of("cooking_pot"), Constituents.list(STEW, ALL, FLATTEN, Set.of("Vessel")));
         assertEquals(List.of(), Constituents.list(STEW, CONSUMED, FLATTEN, Set.of("vessel")));

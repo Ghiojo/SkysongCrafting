@@ -77,4 +77,18 @@ public interface SkysongCraftingApi {
      * @since 1.2.0
      */
     @NotNull RecipeTags recipeTags();
+
+    /**
+     * The looks variant stations offer.
+     *
+     * @since 1.3.0
+     */
+    @NotNull Variants variants();
+
+    /**
+     * The tier ladders assembly recipes use.
+     *
+     * @since 1.3.0
+     */
+    @NotNull TierLadders tierLadders();
 }

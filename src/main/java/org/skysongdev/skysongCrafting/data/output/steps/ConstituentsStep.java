@@ -19,7 +19,8 @@ import java.util.Set;
  * then value a crafted item by what went into it.
  * <pre>
  *   - type: constituents
- *     from: consumed          # consumed (default): not ^N or !keep inputs; all: every marked input
+ *     from: consumed          # consumed (default): not ^N or !keep inputs; all: every marked input;
+ *                             # costs: what a variant option's cost used up (variant stations)
  *     nested: flatten         # flatten (default): an input with constituents adds those; keep: its own id
  *     operation: set          # set (default) replaces the list; add appends to it
  *     roles: [ingredients]    # optional, assembly recipes: only inputs these roles took
@@ -54,12 +55,16 @@ public class ConstituentsStep extends OutputStep {
             throw new OutputException("SkysongItems has no string_array tag '" + key + "' yet; run /si reload so SkysongCrafting can register it");
         }
         List<Constituents.Input> inputs = new ArrayList<>();
-        for (MarkedItem marked : stepData.getMarkedItems()) {
+        if (from == Constituents.From.COSTS) {
+            for (String id : stepData.getPaidCosts()) inputs.add(new Constituents.Input(id, null, null, List.of()));
+        } else for (MarkedItem marked : stepData.getMarkedItems()) {
             ItemStack item = marked.getItemStack();
             inputs.add(new Constituents.Input(SkysongApis.craftingId(item), marked.getRole(), marked.getRule(),
                     tags.getStringArray(item, key).orElse(List.of())));
         }
-        List<String> ids = Constituents.list(inputs, from, nested, roles);
+        List<String> ids = from == Constituents.From.COSTS
+                ? Constituents.list(inputs, Constituents.From.ALL, Constituents.Nested.KEEP, Set.of())
+                : Constituents.list(inputs, from, nested, roles);
         List<String> current = operation == Operation.ADD ? tags.getStringArray(pivot, key).orElse(List.of()) : List.of();
         List<String> result = ArrayWrite.combine(current, ids, tags.isDistinct(key), key);
         try {

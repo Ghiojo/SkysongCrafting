@@ -578,7 +578,7 @@ class CompositeOutputParserTest {
         assertEquals("constituents", output.getSteps().get(2).getType());
         assertNull(parseStep("""
                 - type: constituents
-                  from: costs
+                  from: paint
                 """));
         assertTrue(onlyWarning().contains("'from'"), warnings.toString());
     }

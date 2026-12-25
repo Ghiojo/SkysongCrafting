@@ -14,7 +14,9 @@ public final class Constituents {
         /** Inputs the craft uses up: not {@code ^N} (charges) or {@code !keep} ones. */
         CONSUMED,
         /** Every marked input. */
-        ALL
+        ALL,
+        /** What a variant option's cost used up (a platter, a dye), instead of the inputs. */
+        COSTS
     }
 
     /** What an input that has constituents of its own adds. */

@@ -192,7 +192,7 @@ public class YamlParsingUtils {
         String name = yaml.getString("name", "Unnamed Recipe");
         List<RecipeCondition> conditions = RecipeConditionParser.parse(file, yaml);
         if(conditions == null) return; // malformed; already warned
-        RecipeInfo info = recipeInfo(file, yaml, name, tableType, skillRequirements, catalog);
+        RecipeInfo info = recipeInfo(file, yaml, name, tableType, skillRequirements, catalog, recipeType);
 
         List<RecipeInstance> registered;
         switch(recipeType){
@@ -231,7 +231,7 @@ public class YamlParsingUtils {
      * warned about and skipped; the recipe still loads.
      */
     private static RecipeInfo recipeInfo(File file, YamlConfiguration yaml, String name, String tableType,
-                                         List<SkillRequirement> skillRequirements, RecipeCatalog.Builder catalog){
+                                         List<SkillRequirement> skillRequirements, RecipeCatalog.Builder catalog, String recipeType){
         String id = recipeId(RECIPES_PATH, file.toPath());
         Set<String> ownTags = RecipeTagIndex.parseTagList(yaml.get("recipe_tags"), "Recipe " + file.getName() + ", recipe_tags",
                 SkysongCrafting.Instance().getLogger()::warning);
@@ -241,7 +241,7 @@ public class YamlParsingUtils {
             Skills statsSkills = SkysongApis.stats().skills();
             for(SkillRequirement requirement : skillRequirements) skills.add(requirement.toInfo(statsSkills));
         }
-        return new RecipeInfo(id, name, tableType, ownTags, tags, skills);
+        return new RecipeInfo(id, name, tableType, ownTags, tags, skills, recipeType);
     }
 
     /**

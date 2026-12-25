@@ -13,6 +13,10 @@ class RecipeInfoTest {
     @Test
     void threeArgumentConstructorStillWorks() {
         RecipeInfo info = new RecipeInfo("shaped/iron_sword", "<gold>Iron Sword", "anvil");
+        assertEquals(RecipeInfo.UNKNOWN_TYPE, info.type(), "built without a type");
+        assertFalse(info.isAssembly());
+        assertTrue(new RecipeInfo("assembly/stew", "Stew", "ANY", Set.of(), Set.of(), List.of(), "ASSEMBLY").isAssembly());
+        assertEquals(RecipeInfo.UNKNOWN_TYPE, new RecipeInfo("a", "b", "c", Set.of(), Set.of(), List.of()).type(), "1.2.0 constructor");
         assertTrue(info.ownTags().isEmpty());
         assertTrue(info.tags().isEmpty());
         assertTrue(info.skillRequirements().isEmpty());

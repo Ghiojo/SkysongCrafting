@@ -52,7 +52,7 @@ dependencies { compileOnly 'com.github.Ghiojo.SkysongCrafting:api:<tag>' }
 Add `SkysongCrafting` to `depend` or `softdepend` in your `plugin.yml`, then:
 
 ```java
-SkysongCraftingApi crafting = SkysongCraftingApi.get();   // apiVersion(), workstations(), recipes(), recipeTags()
+SkysongCraftingApi crafting = SkysongCraftingApi.get();   // apiVersion(), workstations(), recipes(), recipeTags(), variants(), tierLadders()
 
 @EventHandler
 public void onCraft(CraftFinishedEvent event) {
@@ -65,16 +65,18 @@ public void onCraft(CraftFinishedEvent event) {
 
 | Type | What it does |
 |---|---|
-| `SkysongCraftingApi` | Entry point: `SkysongCraftingApi.get()`, `apiVersion()` (`1.2.0`), `workstations()`, `recipes()`, `recipeTags()` |
+| `SkysongCraftingApi` | Entry point: `SkysongCraftingApi.get()`, `apiVersion()` (`1.3.0`), `workstations()`, `recipes()`, `recipeTags()`; 1.3.0: `variants()`, `tierLadders()` |
 | `CraftFinishedEvent` | A craft finished: after the ingredients were consumed and the results placed. Player, `WorkstationInfo`, `RecipeInfo`, results (placed stacks), ingredients (copies as they were before the craft), `getYield()` (per result: base amount, final amount, output tags, modifiers applied) and `getRollChanges()` (1.2.0). Not fired for refused crafts |
 | `CraftYieldEvent` | Before anything is consumed: listeners add `percent` / `flat` / `multiply` modifiers or cancel with a message (1.2.0, see below) |
 | `AssemblyCheckEvent` | When an assembly recipe's budgets are checked (button drawn and click): read each `AssemblyBudget` (used, capacity, minimum), `addCapacity(source, budgetId, amount)`, or cancel with a message (1.3.0) |
 | `VariantApplyEvent` | When a player clicks an option on a variant station, before anything changes: read the item, set, category, option and costs, `addCost(VariantCost)`, or cancel with a message (1.3.0) |
 | `VariantAppliedEvent` | After a variant was applied: the item before and after, as copies (1.3.0) |
 | `CraftRollEvent` | Before a random output rolls: listeners change entry weights (`weight` by output tag, `weightOf` by index) and `rolls` (1.2.0, see below) |
-| `RecipeInfo` | A recipe: `id` (its file's path under `recipes/` without extension, e.g. `shaped/iron_sword`), `name` (MiniMessage), `tableType`; 1.2.0: `ownTags()`, `tags()` (with groups), `skillRequirements()` (SkysongStats skill and level ids) |
+| `RecipeInfo` | A recipe: `id` (its file's path under `recipes/` without extension, e.g. `shaped/iron_sword`), `name` (MiniMessage), `tableType`; 1.2.0: `ownTags()`, `tags()` (with groups), `skillRequirements()` (SkysongStats skill and level ids); 1.3.0: `type()` (`SHAPED`, `SHAPELESS`, `SHAPED_MARKING`, `SHAPELESS_MARKING`, `ASSEMBLY`) and `isAssembly()` |
 | `Recipes` | Read loaded recipes: `byId`, `all`, `withTag`, `withAnyTag`, `withAllTags` (expanded tags). Also a service of its own (1.2.0) |
 | `RecipeTags` | The recipe/output tag vocabulary: `known()`, `groups()`, `expand(tag)`, `members(group)`, `isValid(tag)`. Also a service of its own (1.2.0) |
+| `Variants` | The looks variant stations offer: `sets()`, `optionsFor(item, player)` (each `VariantOptionInfo`: set, category, option, name, current, skills met, affordable, colour, costs) (1.3.0) |
+| `TierLadders` | The ingredient tiers in `tiers/`: `ids()`, `skillOf(ladder)`, `tierOf(ladder, item)` (the level id the item needs) (1.3.0) |
 | `RecipesReloadEvent` | `/sc reload` finished; read recipes and tags again (1.2.0) |
 | `Workstations` | Read placed workstations: `at(block)` / `at(world, x, y, z)` and `all()`. Read-only, main thread, returns copies. Also registered on its own with the services manager (API 1.0.0) |
 | `WorkstationInfo` | A workstation at the moment it was read: block (world, x, y, z), type id and name, owner, members, public flag, `canUse(uuid)` |
