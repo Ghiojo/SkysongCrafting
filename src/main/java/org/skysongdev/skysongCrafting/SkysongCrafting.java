@@ -15,6 +15,7 @@ import org.skysongdev.skysongCrafting.commands.SkysongCraftingCommand;
 import org.skysongdev.skysongCrafting.data.database.Database;
 import org.skysongdev.skysongCrafting.data.tags.RecipeCatalog;
 import org.skysongdev.skysongCrafting.data.tags.RecipeTagIndex;
+import org.skysongdev.skysongCrafting.integration.brewing.BrewingIntegration;
 import org.skysongdev.skysongCrafting.data.yield.YieldSettings;
 import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.configuration.ConfigurationSection;
@@ -212,6 +213,7 @@ public final class SkysongCrafting extends JavaPlugin {
         getServer().getPluginManager().registerEvents(new RandomIdListener(), this);
         getServer().getPluginManager().registerEvents(new WorkstationListener(), this);
         getServer().getPluginManager().registerEvents(new SkysongItemsRegistrationListener(), this);
+        BrewingIntegration.enableIfInstalled(this);
     }
 
     public void initializeDefaultResources() {

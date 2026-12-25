@@ -31,7 +31,8 @@ import java.util.TreeSet;
  *                          {@code ownTags}. Since 1.2.0.
  * @param skillRequirements the recipe's {@code skill_requirements}, in file order. Unmodifiable. Since 1.2.0.
  * @param type              the recipe's {@code recipe_type}, upper case: {@code SHAPED}, {@code SHAPELESS},
- *                          {@code SHAPED_MARKING}, {@code SHAPELESS_MARKING} or {@code ASSEMBLY};
+ *                          {@code SHAPED_MARKING}, {@code SHAPELESS_MARKING} or {@code ASSEMBLY}, or
+ *                          {@value #BREW_TYPE} for a TheBrewingProject recipe in a {@link BrewCraftedEvent} (1.4.0);
  *                          {@code UNKNOWN} when built without one. Since 1.3.0.
  * @since 1.1.0
  */
@@ -39,6 +40,12 @@ public record RecipeInfo(String id, String name, String tableType, Set<String> o
                          List<SkillRequirementInfo> skillRequirements, String type) {
     /** {@link #type()} when a recipe was built without one. @since 1.3.0 */
     public static final String UNKNOWN_TYPE = "UNKNOWN";
+    /** {@link #type()} of a TheBrewingProject recipe, as {@link BrewCraftedEvent} gives it. @since 1.4.0 */
+    public static final String BREW_TYPE = "BREW";
+    /** {@link #tableType()} of a TheBrewingProject recipe: brews are made in its cauldrons. @since 1.4.0 */
+    public static final String BREWING_CAULDRON = "brewing_cauldron";
+    /** What a TheBrewingProject recipe's {@link #id()} starts with, before the recipe name. @since 1.4.0 */
+    public static final String BREW_ID_PREFIX = "brewing/";
 
     public RecipeInfo {
         Objects.requireNonNull(type, "type");
@@ -75,6 +82,11 @@ public record RecipeInfo(String id, String name, String tableType, Set<String> o
     /** Whether this is an assembly recipe ({@code recipe_type: ASSEMBLY}). @since 1.3.0 */
     public boolean isAssembly() {
         return "ASSEMBLY".equals(type);
+    }
+
+    /** Whether this is a TheBrewingProject recipe, from a {@link BrewCraftedEvent}. @since 1.4.0 */
+    public boolean isBrew() {
+        return BREW_TYPE.equals(type);
     }
 
     /**

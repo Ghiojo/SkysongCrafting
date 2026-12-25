@@ -250,6 +250,8 @@ by_recipe:         # tags by recipe id; * matches within one path part
 - `by_recipe`: keys are recipe ids (the file's path under `recipes/` without extension). `*` matches any
   text inside one path part: `shapeless/linen_*` matches `shapeless/linen_shirt`, not
   `shapeless/linen/shirt`. Quote keys that contain `*`.
+- With TheBrewingProject installed, its recipes have ids too, `brewing/<recipe name>`, which `by_recipe` can tag
+  (`"brewing/*": [brews]`). Those tags reach other plugins through `BrewCraftedEvent`.
 - Groups apply to output tags too: recipe and output tags are one vocabulary.
 
 ## Output tags
