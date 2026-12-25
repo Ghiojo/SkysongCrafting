@@ -251,6 +251,21 @@ Branch: `feature/skysongitems-1.5.3-compat`.
   (SkysongItems behaviour); docs updated. A composite step that edits components is not added (not asked).
 - Checks: real `./gradlew clean build` (Paper API and JitPack reachable).
 
+## Milestone 11 — array tags in the cmd step, SkysongItems 1.5.5 (2026-12-25; awaiting owner build and test)
+
+Branch: `feature/cmd-step-array-tags`.
+
+- Built against SkysongItems 1.5.5 (API 1.31.0 adds `int_array` / `float_array` / `bool_array` /
+  `string_array` tags, `ItemTags.get*Array`, `addElement` / `removeElement*`, `isDistinct`).
+- Placeholders: `tag:TAG_ID` on an array tag keeps every value; `tag:TAG_ID:I` reads one (from 0, past the
+  end refuses the craft); `tag:TAG_ID:size` counts them. A missing array tag is an empty array. Single-value
+  readers (lore, `tag` step, conditions) get the values joined with `, `.
+- `cmd` step: when a value is a whole array tag, every value of every entry is written as consecutive entries
+  (`set` from `index` on, `add` inserted at `index` or appended); floats are then not summed. Without array
+  values the step behaves as before.
+- Not done (not asked): the `tag` step still can't write array tags (it refuses them with a message).
+- Checks: real `./gradlew clean build`, 157 unit tests pass.
+
 ## Later / optional
 - Shapeless conditional recipes already covered (conditions work on any recipe type).
 - Composite steps for name editing, if wanted (lore lines: `lore` step, milestone 8).

@@ -152,7 +152,7 @@ Custom model data holds four lists: floats, strings, booleans (flags) and colors
 | `cmd_type` | `float`, `string`, `boolean`, `color` |
 | `operation` | `set` (replace entry at `index`), `add` (append, or insert at `index` if given), `remove` (delete entry at `index`) |
 | `index` | number or placeholder, counting from 0 |
-| `values` | list; floats sum every entry, other kinds take the first. Not needed for `remove`. |
+| `values` | list; floats sum every entry, other kinds take the first, unless an entry is a whole array tag (below). Not needed for `remove`. |
 
 The item doesn't need custom model data already, and the list doesn't need to reach `index`.
 A missing list is created, and a short one is padded up to `index` with `0` (floats), `""`
@@ -173,6 +173,23 @@ entry reads as `0` (see placeholders below), so this also works on an item witho
 
 Colours accept `"255,0,0"`, `"#FF0000"` or an RGB integer (which is what colour tags store, so
 `"marked:1;tag:dye_color"` works directly).
+
+**Array tags** (SkysongItems 1.5.4+, `type: string_array`, `int_array`, `float_array`,
+`bool_array`). When a `values` entry reads a whole array tag (`tag:TAG_ID`), nothing is summed or
+cut to the first: every value of every entry, each array spread out in order, becomes its own
+consecutive entry. `set` overwrites from `index` on (padding first, growing the list as needed),
+`add` inserts them in order at `index`, or appends them. An empty array, or an item without the
+array tag, writes nothing. Every value must fit `cmd_type` (numbers for `float`, `true`/`false`
+for `boolean`, a colour for `color`; any value for `string`), or the craft is refused.
+```yaml
+  - type: cmd
+    cmd_type: string
+    operation: set
+    index: 1
+    values: ["spruce", "marked:0;tag:effects"]   # strings 1.. = spruce, then every effect in order
+```
+With `effects: [regen, haste]` this gives strings `["", "spruce", "regen", "haste"]` on an item
+without custom model data. To write one value of an array, use `tag:TAG_ID:I`.
 
 ### `blend` — mix colours stored in tags
 | Key | Values |
@@ -276,12 +293,19 @@ Any `values` entry or `index` may be a placeholder. A placeholder contains a `;`
 | Part | Options |
 |---|---|
 | reference | `marked:N` — the N-th marked item · `pivot` — the item being edited |
-| data | `tag:TAG_ID` · `material` (e.g. SHIELD) · `amount` (stack size) · `cmd:float:I` · `cmd:string:I` · `cmd:boolean:I` · `cmd:color:I` (RGB integer) · `cmd:floats` / `cmd:strings` / `cmd:booleans` / `cmd:colors` (count) · `uuid` (random id) |
+| data | `tag:TAG_ID` · `tag:TAG_ID:I` (I-th value of an array tag) · `tag:TAG_ID:size` (number of values in an array tag) · `material` (e.g. SHIELD) · `amount` (stack size) · `cmd:float:I` · `cmd:string:I` · `cmd:boolean:I` · `cmd:color:I` (RGB integer) · `cmd:floats` / `cmd:strings` / `cmd:booleans` / `cmd:colors` (count) · `uuid` (random id) |
 
 Examples: `marked:1;tag:dye_color`, `pivot;cmd:colors` (the next free colour slot), `pivot;uuid`.
 
 `cmd:TYPE:I` reads an entry the item doesn't have as the cmd step's filler (`0`, `""`, `false`,
 black) instead of refusing the craft. Only a negative index is an error.
+
+Array tags: `tag:TAG_ID` on an array tag gives all its values. The `cmd` step writes them as
+separate entries (above); everywhere else that expects one value (lore lines, `tag` values,
+conditions) they are joined with `, `, e.g. `regen, haste`. An array tag the item doesn't have
+reads as an empty array (`size` 0), as SkysongItems treats it. `tag:TAG_ID:I` counts from 0 and
+refuses the craft when the array has no entry `I`; `:I` and `:size` on a tag that isn't an array
+also refuse it.
 
 ## What happens when something is wrong
 

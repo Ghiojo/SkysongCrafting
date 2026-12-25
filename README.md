@@ -22,7 +22,7 @@ plugin's data folder on first run.
 ## Requirements
 
 - Paper 1.21.11, Java 21
-- SkysongItems 1.5.3 (API 1.26.0) or newer and SkysongStats (API 1.0.0 or newer), both hard dependencies
+- SkysongItems 1.5.3 (API 1.26.0) or newer (array tags in composite outputs need 1.5.4, API 1.31.0) and SkysongStats (API 1.0.0 or newer), both hard dependencies
 - Output items are SkysongItems saved items (`/si saveitem`); SkysongCrafting has no `items/` folder
 - MySQL for workstation storage (`config.yml`)
 
@@ -34,7 +34,7 @@ plugin's data folder on first run.
 ```
 
 SkysongCrafting compiles against the public APIs of SkysongItems and SkysongStats, which JitPack
-publishes from their repositories (`com.github.Ghiojo:Skysong-Special-Items:1.5.3`,
+publishes from their repositories (`com.github.Ghiojo:Skysong-Special-Items:1.5.5`,
 `com.github.Ghiojo:SkysongStats:1.0.0`). The output jar is in `build/libs/`.
 
 ## Public API
