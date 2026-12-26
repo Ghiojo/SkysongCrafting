@@ -347,6 +347,16 @@ public abstract class AbstractWorkbench implements InventoryHolder {
         return inventory;
     }
 
+    /** Slots players put ingredients (or the item to restyle) in. */
+    public List<Integer> getInputSlots() {
+        return inputSlotReferences == null ? List.of() : List.copyOf(inputSlotReferences);
+    }
+
+    /** Slots crafted results land in; empty for menus without any. */
+    public List<Integer> getOutputSlots() {
+        return outputSlotReferences == null ? List.of() : List.copyOf(outputSlotReferences);
+    }
+
     /**
      * Crafting order, chosen so a failure can never cost or duplicate items:
      * 1. copy the marked inputs; 2. run the output on the copies; 3. ask {@link CraftYieldEvent} how much to make

@@ -132,6 +132,16 @@ implements org.bukkit.event.Cancellable</span></div>
  @NotNull <a href="https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/lang/String.html" title="class or interface in java.lang" class="external-link">String</a>&nbsp;optionId,
  @NotNull <a href="https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/util/List.html" title="class or interface in java.util" class="external-link">List</a>&lt;<a href="VariantCost.html" title="class in org.skysongdev.skysongCrafting.api">VariantCost</a>&gt;&nbsp;costs)</code></div>
 <div class="col-last even-row-color">&nbsp;</div>
+<div class="col-constructor-name odd-row-color"><code><a href="#%3Cinit%3E(org.bukkit.entity.Player,org.skysongdev.skysongCrafting.api.WorkstationInfo,org.bukkit.inventory.ItemStack,java.lang.String,java.lang.String,java.lang.String,java.util.List,java.lang.Integer,java.lang.String)" class="member-name-link">VariantApplyEvent</a><wbr>(@NotNull org.bukkit.entity.Player&nbsp;player,
+ @Nullable <a href="WorkstationInfo.html" title="class in org.skysongdev.skysongCrafting.api">WorkstationInfo</a>&nbsp;workstation,
+ @NotNull org.bukkit.inventory.ItemStack&nbsp;item,
+ @NotNull <a href="https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/lang/String.html" title="class or interface in java.lang" class="external-link">String</a>&nbsp;setId,
+ @NotNull <a href="https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/lang/String.html" title="class or interface in java.lang" class="external-link">String</a>&nbsp;categoryId,
+ @NotNull <a href="https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/lang/String.html" title="class or interface in java.lang" class="external-link">String</a>&nbsp;optionId,
+ @NotNull <a href="https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/util/List.html" title="class or interface in java.util" class="external-link">List</a>&lt;<a href="VariantCost.html" title="class in org.skysongdev.skysongCrafting.api">VariantCost</a>&gt;&nbsp;costs,
+ @Nullable <a href="https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/lang/Integer.html" title="class or interface in java.lang" class="external-link">Integer</a>&nbsp;color,
+ @Nullable <a href="https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/lang/String.html" title="class or interface in java.lang" class="external-link">String</a>&nbsp;colorSource)</code></div>
+<div class="col-last odd-row-color">&nbsp;</div>
 </div>
 </section>
 </li>
@@ -165,6 +175,16 @@ implements org.bukkit.event.Cancellable</span></div>
 <div class="col-first even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code>@NotNull <a href="https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/lang/String.html" title="class or interface in java.lang" class="external-link">String</a></code></div>
 <div class="col-second even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#getCategoryId()" class="member-name-link">getCategoryId</a>()</code></div>
 <div class="col-last even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4">&nbsp;</div>
+<div class="col-first odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/util/OptionalInt.html" title="class or interface in java.util" class="external-link">OptionalInt</a></code></div>
+<div class="col-second odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#getColor()" class="member-name-link">getColor</a>()</code></div>
+<div class="col-last odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4">
+<div class="block">The RGB colour picked for a colour option; empty for other options.</div>
+</div>
+<div class="col-first even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code>@NotNull <a href="https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/util/Optional.html" title="class or interface in java.util" class="external-link">Optional</a><wbr>&lt;<a href="https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/lang/String.html" title="class or interface in java.lang" class="external-link">String</a>&gt;</code></div>
+<div class="col-second even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#getColorSource()" class="member-name-link">getColorSource</a>()</code></div>
+<div class="col-last even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4">
+<div class="block">How the colour was picked: <code>hex</code> (typed in the dialog) or <code>dye</code>; empty for other options.</div>
+</div>
 <div class="col-first odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code>@NotNull <a href="https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/util/List.html" title="class or interface in java.util" class="external-link">List</a><wbr>&lt;<a href="VariantCost.html" title="class in org.skysongdev.skysongCrafting.api">VariantCost</a>&gt;</code></div>
 <div class="col-second odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#getCosts()" class="member-name-link">getCosts</a>()</code></div>
 <div class="col-last odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4">
@@ -240,6 +260,34 @@ implements org.bukkit.event.Cancellable</span></div>
  @NotNull <a href="https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/util/List.html" title="class or interface in java.util" class="external-link">List</a>&lt;<a href="VariantCost.html" title="class in org.skysongdev.skysongCrafting.api">VariantCost</a>&gt;&nbsp;costs)</span></div>
 </section>
 </li>
+<li>
+<section class="detail" id="&lt;init&gt;(org.bukkit.entity.Player,org.skysongdev.skysongCrafting.api.WorkstationInfo,org.bukkit.inventory.ItemStack,java.lang.String,java.lang.String,java.lang.String,java.util.List,java.lang.Integer,java.lang.String)">
+<h3>VariantApplyEvent</h3>
+<div class="member-signature"><span class="modifiers">public</span>&nbsp;<span class="element-name">VariantApplyEvent</span><wbr><span class="parameters">(@NotNull
+ @NotNull org.bukkit.entity.Player&nbsp;player,
+ @Nullable
+ @Nullable <a href="WorkstationInfo.html" title="class in org.skysongdev.skysongCrafting.api">WorkstationInfo</a>&nbsp;workstation,
+ @NotNull
+ @NotNull org.bukkit.inventory.ItemStack&nbsp;item,
+ @NotNull
+ @NotNull <a href="https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/lang/String.html" title="class or interface in java.lang" class="external-link">String</a>&nbsp;setId,
+ @NotNull
+ @NotNull <a href="https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/lang/String.html" title="class or interface in java.lang" class="external-link">String</a>&nbsp;categoryId,
+ @NotNull
+ @NotNull <a href="https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/lang/String.html" title="class or interface in java.lang" class="external-link">String</a>&nbsp;optionId,
+ @NotNull
+ @NotNull <a href="https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/util/List.html" title="class or interface in java.util" class="external-link">List</a>&lt;<a href="VariantCost.html" title="class in org.skysongdev.skysongCrafting.api">VariantCost</a>&gt;&nbsp;costs,
+ @Nullable
+ @Nullable <a href="https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/lang/Integer.html" title="class or interface in java.lang" class="external-link">Integer</a>&nbsp;color,
+ @Nullable
+ @Nullable <a href="https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/lang/String.html" title="class or interface in java.lang" class="external-link">String</a>&nbsp;colorSource)</span></div>
+<dl class="notes">
+<dt>Parameters:</dt>
+<dd><code>color</code> - the RGB colour the player picked for a colour option; <code>null</code> for other options</dd>
+<dd><code>colorSource</code> - how it was picked: <code>hex</code> or <code>dye</code>; <code>null</code> for other options</dd>
+</dl>
+</section>
+</li>
 </ul>
 </section>
 </li>
@@ -298,6 +346,22 @@ implements org.bukkit.event.Cancellable</span></div>
 <div class="member-signature"><span class="annotations">@NotNull
 </span><span class="modifiers">public</span>&nbsp;<span class="return-type">@NotNull <a href="https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/util/List.html" title="class or interface in java.util" class="external-link">List</a>&lt;<a href="VariantCost.html" title="class in org.skysongdev.skysongCrafting.api">VariantCost</a>&gt;</span>&nbsp;<span class="element-name">getCosts</span>()</div>
 <div class="block">The option's own costs, as its file lists them.</div>
+</section>
+</li>
+<li>
+<section class="detail" id="getColor()">
+<h3>getColor</h3>
+<div class="member-signature"><span class="annotations">@NotNull
+</span><span class="modifiers">public</span>&nbsp;<span class="return-type"><a href="https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/util/OptionalInt.html" title="class or interface in java.util" class="external-link">OptionalInt</a></span>&nbsp;<span class="element-name">getColor</span>()</div>
+<div class="block">The RGB colour picked for a colour option; empty for other options.</div>
+</section>
+</li>
+<li>
+<section class="detail" id="getColorSource()">
+<h3>getColorSource</h3>
+<div class="member-signature"><span class="annotations">@NotNull
+</span><span class="modifiers">public</span>&nbsp;<span class="return-type">@NotNull <a href="https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/util/Optional.html" title="class or interface in java.util" class="external-link">Optional</a>&lt;<a href="https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/lang/String.html" title="class or interface in java.lang" class="external-link">String</a>&gt;</span>&nbsp;<span class="element-name">getColorSource</span>()</div>
+<div class="block">How the colour was picked: <code>hex</code> (typed in the dialog) or <code>dye</code>; empty for other options.</div>
 </section>
 </li>
 <li>

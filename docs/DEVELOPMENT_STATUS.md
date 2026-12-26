@@ -319,6 +319,17 @@ Branch `feature/custom-model-recipe-icons`. Owner chose the menu-button style (n
 - Workstation icons and variant category icons are still material-only.
 - Checks: real `./gradlew clean build` (`RecipeIconTest`). Nothing was tested in-game.
 
+## Fix — bad workstations.yml values no longer crash /sc reload (2026-12-26; awaiting owner build and test)
+Branch `fix/invalid-workstation-icon-reload-crash`. Owner hit `No enum constant Material.SAPLING` on `/sc reload`,
+which aborted the reload before recipes loaded.
+
+- `WorkstationSettings` checks each workstation's `icon` and `gui_layout`. A missing icon or one that isn't an item
+  material logs a warning and uses `CRAFTING_TABLE`; an unknown `gui_layout` logs a warning and uses `WORKBENCH`.
+  The station still loads, so workstations already placed with that type keep working.
+- A placed workstation whose type isn't loaded (removed from workstations.yml, or a VARIANT station that failed)
+  is skipped with a warning when the database is read, instead of a NullPointerException.
+- Checks: real `./gradlew clean build` (`WorkstationSettingsTest`). Nothing was tested in-game.
+
 ## Later / optional
 - Shapeless conditional recipes already covered (conditions work on any recipe type).
 - Composite steps for name editing, if wanted (lore lines: `lore` step, milestone 8).

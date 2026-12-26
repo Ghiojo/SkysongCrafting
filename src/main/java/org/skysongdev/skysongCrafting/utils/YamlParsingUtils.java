@@ -28,6 +28,7 @@ import org.skysongdev.skysongCrafting.data.tags.RecipeCatalog;
 import org.skysongdev.skysongCrafting.data.tags.RecipeTagIndex;
 import org.skysongdev.skysongCrafting.data.yield.YieldMode;
 import org.skysongdev.skysongCrafting.data.workstations.Workstation;
+import org.skysongdev.skysongCrafting.data.workstations.WorkstationSettings;
 import org.skysongdev.skysongstats.api.Skills;
 
 import java.io.File;
@@ -554,14 +555,18 @@ public class YamlParsingUtils {
 
         for (String key : keys) {
             String name = config.getString(key + ".name", key);
-            String icon = config.getString(key + ".icon");
-            String guiType  = config.getString(key + ".gui_layout", "WORKBENCH").toUpperCase();
+            // A bad icon or gui_layout falls back with a warning instead of stopping the reload.
+            String icon = WorkstationSettings.icon(key, config.getString(key + ".icon"),
+                    material -> Material.matchMaterial(material) != null && Material.matchMaterial(material).isItem(),
+                    SkysongCrafting.Instance().getLogger()::warning);
+            WorkbenchGUIType guiType = WorkstationSettings.layout(key, config.getString(key + ".gui_layout"),
+                    SkysongCrafting.Instance().getLogger()::warning);
             Workstation workstation;
-            if(guiType.equals("VARIANT")){
+            if(guiType == WorkbenchGUIType.VARIANT){
                 workstation = variantStation(config, key, name, icon);
                 if(workstation == null) continue; // already warned
             } else {
-                workstation = new Workstation(name, icon, WorkbenchGUIType.valueOf(guiType), key);
+                workstation = new Workstation(name, icon, guiType, key);
             }
             Instance().getWorkstationTypes().put(key, workstation);
         }

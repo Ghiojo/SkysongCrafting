@@ -71,6 +71,7 @@ loadScripts(document, 'script');</script>
 <div class="block">SkysongCrafting's public API. Start at <a href="SkysongCraftingApi.html#get()"><code>SkysongCraftingApi.get()</code></a>
  to read placed workstations, recipes and recipe tags, and listen to
  <a href="CraftFinishedEvent.html" title="class in org.skysongdev.skysongCrafting.api"><code>CraftFinishedEvent</code></a>,
+ <a href="BrewCraftedEvent.html" title="class in org.skysongdev.skysongCrafting.api"><code>BrewCraftedEvent</code></a>,
  <a href="CraftYieldEvent.html" title="class in org.skysongdev.skysongCrafting.api"><code>CraftYieldEvent</code></a>,
  <a href="CraftRollEvent.html" title="class in org.skysongdev.skysongCrafting.api"><code>CraftRollEvent</code></a>,
  <a href="RecipesReloadEvent.html" title="class in org.skysongdev.skysongCrafting.api"><code>RecipesReloadEvent</code></a>,
@@ -93,6 +94,25 @@ loadScripts(document, 'script');</script>
 <div class="summary-table two-column-summary">
 <div class="table-header col-first">Class</div>
 <div class="table-header col-last">Description</div>
+<div class="col-first even-row-color class-summary class-summary-tab4"><a href="AssemblyBudget.html" title="class in org.skysongdev.skysongCrafting.api">AssemblyBudget</a></div>
+<div class="col-last even-row-color class-summary class-summary-tab4">
+<div class="block">One budget of an assembly recipe for one craft, such as meal space: what the inputs add up to and the
+ most it may hold, before any <a href="AssemblyCheckEvent.html" title="class in org.skysongdev.skysongCrafting.api"><code>AssemblyCheckEvent</code></a> change.</div>
+</div>
+<div class="col-first odd-row-color class-summary class-summary-tab2"><a href="AssemblyCheckEvent.html" title="class in org.skysongdev.skysongCrafting.api">AssemblyCheckEvent</a></div>
+<div class="col-last odd-row-color class-summary class-summary-tab2">
+<div class="block">Fired when an assembly recipe's budgets are checked: when the craft button is drawn (<a href="AssemblyCheckEvent.html#isPreview()"><code>AssemblyCheckEvent.isPreview()</code></a>)
+ and again when it is clicked, before anything is made or consumed.</div>
+</div>
+<div class="col-first even-row-color class-summary class-summary-tab2"><a href="BrewCraftedEvent.html" title="class in org.skysongdev.skysongCrafting.api">BrewCraftedEvent</a></div>
+<div class="col-last even-row-color class-summary class-summary-tab2">
+<div class="block">A player took a brew out of a TheBrewingProject cauldron: the brew is made, and its ingredients are used.</div>
+</div>
+<div class="col-first odd-row-color class-summary class-summary-tab4"><a href="CapacityModifier.html" title="class in org.skysongdev.skysongCrafting.api">CapacityModifier</a></div>
+<div class="col-last odd-row-color class-summary class-summary-tab4">
+<div class="block">A change to one budget's capacity asked for by a listener of <a href="AssemblyCheckEvent.html" title="class in org.skysongdev.skysongCrafting.api"><code>AssemblyCheckEvent</code></a>: the amount is
+ added to the capacity (a negative amount takes it off; the capacity never goes below 0).</div>
+</div>
 <div class="col-first even-row-color class-summary class-summary-tab2"><a href="CraftFinishedEvent.html" title="class in org.skysongdev.skysongCrafting.api">CraftFinishedEvent</a></div>
 <div class="col-last even-row-color class-summary class-summary-tab2">
 <div class="block">A player finished a craft on a workstation.</div>
@@ -170,6 +190,31 @@ loadScripts(document, 'script');</script>
 <div class="col-last even-row-color class-summary class-summary-tab1">
 <div class="block">Entry point of the SkysongCrafting API, the supported way for other plugins to work with
  SkysongCrafting.</div>
+</div>
+<div class="col-first odd-row-color class-summary class-summary-tab1"><a href="TierLadders.html" title="interface in org.skysongdev.skysongCrafting.api">TierLadders</a></div>
+<div class="col-last odd-row-color class-summary class-summary-tab1">
+<div class="block">The tier ladders in <code>tiers/</code>: which skill level each ingredient needs, so another plugin can reuse them.</div>
+</div>
+<div class="col-first even-row-color class-summary class-summary-tab2"><a href="VariantAppliedEvent.html" title="class in org.skysongdev.skysongCrafting.api">VariantAppliedEvent</a></div>
+<div class="col-last even-row-color class-summary class-summary-tab2">
+<div class="block">Fired after a variant was applied: the cost was taken and the item in the station replaced.</div>
+</div>
+<div class="col-first odd-row-color class-summary class-summary-tab2"><a href="VariantApplyEvent.html" title="class in org.skysongdev.skysongCrafting.api">VariantApplyEvent</a></div>
+<div class="col-last odd-row-color class-summary class-summary-tab2">
+<div class="block">Fired when a player clicks a variant option on a variant station, after SkysongCrafting checked the skill,
+ the current look and the cost, and before anything changes.</div>
+</div>
+<div class="col-first even-row-color class-summary class-summary-tab4"><a href="VariantCost.html" title="class in org.skysongdev.skysongCrafting.api">VariantCost</a></div>
+<div class="col-last even-row-color class-summary class-summary-tab4">
+<div class="block">One cost of applying a variant, as <a href="VariantApplyEvent.html" title="class in org.skysongdev.skysongCrafting.api"><code>VariantApplyEvent</code></a> lists it.</div>
+</div>
+<div class="col-first odd-row-color class-summary class-summary-tab4"><a href="VariantOptionInfo.html" title="class in org.skysongdev.skysongCrafting.api">VariantOptionInfo</a></div>
+<div class="col-last odd-row-color class-summary class-summary-tab4">
+<div class="block">A variant option as other plugins see it, for one item and player.</div>
+</div>
+<div class="col-first even-row-color class-summary class-summary-tab1"><a href="Variants.html" title="interface in org.skysongdev.skysongCrafting.api">Variants</a></div>
+<div class="col-last even-row-color class-summary class-summary-tab1">
+<div class="block">The looks variant stations offer, so another plugin (such as a shop) can list them without the menu.</div>
 </div>
 <div class="col-first odd-row-color class-summary class-summary-tab2"><a href="WorkstationAccessEvent.html" title="class in org.skysongdev.skysongCrafting.api">WorkstationAccessEvent</a></div>
 <div class="col-last odd-row-color class-summary class-summary-tab2">

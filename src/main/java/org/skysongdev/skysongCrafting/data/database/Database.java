@@ -100,7 +100,13 @@ public class Database {
                     authorizedUsersList.add(UUID.fromString(userID));
                 }
             }
-            WorkstationReference workstationReference = new WorkstationReference(Utils.Instance().getWorkstationTypes().get(type), UUID.fromString(ownerID), authorizedUsersList, isPublic, new ArrayList<>(List.of(x, y, z)), world);
+            Workstation workstationType = Utils.Instance().getWorkstationTypes().get(type);
+            if(workstationType == null){
+                warnUnknownType(type, x, y, z, world);
+                statement.close();
+                return null;
+            }
+            WorkstationReference workstationReference = new WorkstationReference(workstationType, UUID.fromString(ownerID), authorizedUsersList, isPublic, new ArrayList<>(List.of(x, y, z)), world);
             statement.close();
             return workstationReference;
         }
@@ -127,7 +133,12 @@ public class Database {
                     authorizedUsersList.add(UUID.fromString(userID));
                 }
             }
-            WorkstationReference workstationReference = new WorkstationReference(Utils.Instance().getWorkstationTypes().get(type), UUID.fromString(ownerID), authorizedUsersList, isPublic, new ArrayList<>(List.of(x, y, z)), world);
+            Workstation workstationType = Utils.Instance().getWorkstationTypes().get(type);
+            if(workstationType == null){
+                warnUnknownType(type, x, y, z, world);
+                continue;
+            }
+            WorkstationReference workstationReference = new WorkstationReference(workstationType, UUID.fromString(ownerID), authorizedUsersList, isPublic, new ArrayList<>(List.of(x, y, z)), world);
             ArrayList<WorkstationReference> existingRefs = Utils.getWorkstationReferences().get(new ArrayList<>(List.of(x, y, z)));
             existingRefs = Utils.Instance().addOrReplaceWorkstationReference(existingRefs, workstationReference);
             Utils.getWorkstationReferences().put(new ArrayList<>(List.of(x, y, z)), existingRefs);
@@ -137,5 +148,11 @@ public class Database {
 
     public void dumpDatabaseData() throws SQLException{
         dumpWorkstationData();
+    }
+
+    /** A placed workstation whose type isn't in workstations.yml (removed, or failed to load) is left out, not a crash. */
+    private static void warnUnknownType(String type, int x, int y, int z, String world){
+        Bukkit.getLogger().warning("[SkysongCrafting] Placed workstation at " + x + ", " + y + ", " + z + " in " + world
+                + " has type '" + type + "', which isn't loaded from workstations.yml. It is ignored until the type is back.");
     }
 }
