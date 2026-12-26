@@ -1,5 +1,7 @@
 package org.skysongdev.skysongCrafting.data.recipe;
 
+import org.skysongdev.skysongCrafting.data.menus.MenuItems;
+import org.skysongdev.skysongCrafting.data.menus.ItemSpec;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
@@ -44,10 +46,10 @@ public abstract class RecipeInstance {
         return craftingSound;
     }
 
-    public RecipeInstance(OutputInstance output, Material displayItem, String recipeName, String craftingTableType, String craftingSound, List<SkillRequirement> skillRequirements) {
+    public RecipeInstance(OutputInstance output, ItemSpec displayItem, String recipeName, String craftingTableType, String craftingSound, List<SkillRequirement> skillRequirements) {
         this.results = output;
         this.name = recipeName;
-        ItemStack buffer = new ItemStack(displayItem);
+        ItemStack buffer = MenuItems.build(displayItem, java.util.Map.of());
         ItemMeta metaBuffer = buffer.getItemMeta();
         PersistentDataContainer metaDataContainer = metaBuffer.getPersistentDataContainer();
         metaBuffer.itemName(SkysongCrafting.GetMM().deserialize(recipeName));

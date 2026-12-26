@@ -1,5 +1,6 @@
 package org.skysongdev.skysongCrafting.data.recipe.assembly;
 
+import org.skysongdev.skysongCrafting.data.menus.ItemSpec;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
@@ -48,7 +49,7 @@ public class AssemblyRecipeInstance extends RecipeInstance {
     private final List<Budget> budgets;
     private final List<TierLadder> tiers;
 
-    public AssemblyRecipeInstance(OutputInstance output, Material displayItem, String recipeName, String craftingTableType,
+    public AssemblyRecipeInstance(OutputInstance output, ItemSpec displayItem, String recipeName, String craftingTableType,
                                   String craftingSound, List<SkillRequirement> skillRequirements, List<InputRole> roles, int priority,
                                   List<Budget> budgets, List<TierLadder> tiers) {
         super(output, displayItem, recipeName, craftingTableType, craftingSound, skillRequirements);

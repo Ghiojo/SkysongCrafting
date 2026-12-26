@@ -308,6 +308,17 @@ repo.breweryteam.dev).
   as ingredients and results, clean results, lore, material permissions, scoops as item tools).
 - Checks: real `./gradlew clean build`. Nothing was tested in-game.
 
+## Milestone 14 — custom model recipe icons (2026-12-26; awaiting owner build and test)
+Branch `feature/custom-model-recipe-icons`. Owner chose the menu-button style (no SkysongItems lookup).
+
+- A recipe's `icon` is a material, as before, or a map with `material`, `item_model` and `custom_model_data`,
+  read by the same parser as menu buttons (`RecipeIcon`, `MenuLayoutParser.itemSpec`). The button's name and
+  lore still come from the recipe.
+- An unknown material or malformed icon now logs one warning and skips the recipe (before, `Material.valueOf`
+  threw and the generic "Failed to load recipe file" warning showed).
+- Workstation icons and variant category icons are still material-only.
+- Checks: real `./gradlew clean build` (`RecipeIconTest`). Nothing was tested in-game.
+
 ## Later / optional
 - Shapeless conditional recipes already covered (conditions work on any recipe type).
 - Composite steps for name editing, if wanted (lore lines: `lore` step, milestone 8).

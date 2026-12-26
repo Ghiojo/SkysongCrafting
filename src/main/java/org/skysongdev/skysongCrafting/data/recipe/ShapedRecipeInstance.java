@@ -1,5 +1,6 @@
 package org.skysongdev.skysongCrafting.data.recipe;
 
+import org.skysongdev.skysongCrafting.data.menus.ItemSpec;
 import org.bukkit.Material;
 import org.bukkit.inventory.Inventory;
 import org.skysongdev.skysongCrafting.data.output.OutputInstance;
@@ -14,7 +15,7 @@ public class ShapedRecipeInstance extends RecipeInstance {
     /** One rule per grid slot, parallel to {@link #materialConsumption}; defaults to consume-one. */
     protected List<ConsumptionRule> slotRules = new ArrayList<>();
 
-    public ShapedRecipeInstance(OutputInstance output, Material displayItem, String recipeName, String craftingTableType, String craftingSound, ArrayList<String> materialConsumption, List<SkillRequirement> skillRequirements) {
+    public ShapedRecipeInstance(OutputInstance output, ItemSpec displayItem, String recipeName, String craftingTableType, String craftingSound, ArrayList<String> materialConsumption, List<SkillRequirement> skillRequirements) {
         super(output, displayItem, recipeName, craftingTableType, craftingSound, skillRequirements);
         this.materialConsumption = materialConsumption;
     }

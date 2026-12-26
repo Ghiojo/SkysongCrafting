@@ -1,5 +1,6 @@
 package org.skysongdev.skysongCrafting.utils;
 
+import org.skysongdev.skysongCrafting.data.menus.ItemSpec;
 import org.skysongdev.skysongCrafting.data.variants.VariantSet;
 import org.skysongdev.skysongCrafting.data.variants.VariantSetParser;
 import org.skysongdev.skysongCrafting.data.menus.MenuLayout;
@@ -180,7 +181,13 @@ public class YamlParsingUtils {
     public static void initializeRecipeInstance(File file, RecipeCatalog.Builder catalog){
         YamlConfiguration yaml = YamlConfiguration.loadConfiguration(file);
         String recipeType = yaml.getString("recipe_type", "NONE").toUpperCase();
-        Material icon = Material.valueOf(yaml.getString("icon", "RED_WOOL"));
+        ItemSpec icon;
+        try {
+            icon = RecipeIcon.parse(yaml, m -> Material.matchMaterial(m) != null && Material.matchMaterial(m).isItem());
+        } catch (IllegalArgumentException e) {
+            SkysongCrafting.Instance().getLogger().warning("Recipe " + file.getName() + ": " + e.getMessage() + ". Recipe not loaded.");
+            return;
+        }
         String sound = yaml.getString("sound", "ENTITY_VILLAGER_WORK_TOOLSMITH");
         List<SkillRequirement> skillRequirements = readSkillRequirements(file, yaml);
         if(skillRequirements == null) return; // invalid skill or level; already warned
@@ -310,7 +317,7 @@ public class YamlParsingUtils {
      * @param markingPattern {@code null} for a plain SHAPED recipe, the marks for SHAPED_MARKING
      * @return the instances registered; empty when the recipe was not loaded
      */
-    private static List<RecipeInstance> registerShaped(File file, YamlConfiguration yaml, OutputInstance output, Material icon, String name,
+    private static List<RecipeInstance> registerShaped(File file, YamlConfiguration yaml, OutputInstance output, ItemSpec icon, String name,
                                        String tableType, String sound, List<SkillRequirement> skillRequirements,
                                        List<RecipeCondition> conditions, ArrayList<Boolean> markingPattern){
         ArrayList<String> pattern1D = readPattern(yaml);
@@ -341,7 +348,7 @@ public class YamlParsingUtils {
      * @param markingPattern {@code null} for a plain SHAPELESS recipe, the marks for SHAPELESS_MARKING
      * @return the instances registered; empty when the recipe was not loaded
      */
-    private static List<RecipeInstance> registerShapeless(File file, YamlConfiguration yaml, OutputInstance output, Material icon, String name,
+    private static List<RecipeInstance> registerShapeless(File file, YamlConfiguration yaml, OutputInstance output, ItemSpec icon, String name,
                                           String tableType, String sound, List<SkillRequirement> skillRequirements,
                                           List<RecipeCondition> conditions, ArrayList<Boolean> markingPattern){
         ArrayList<String> inputs = new ArrayList<>(yaml.getStringList("inputs"));
@@ -371,7 +378,7 @@ public class YamlParsingUtils {
      * Registers an assembly recipe: one instance, matched by its {@code inputs} roles instead of a key.
      * @return the instance registered; empty when the recipe was not loaded
      */
-    private static List<RecipeInstance> registerAssembly(File file, YamlConfiguration yaml, OutputInstance output, Material icon, String name,
+    private static List<RecipeInstance> registerAssembly(File file, YamlConfiguration yaml, OutputInstance output, ItemSpec icon, String name,
                                                          String tableType, String sound, List<SkillRequirement> skillRequirements,
                                                          List<RecipeCondition> conditions){
         List<InputRole> roles = AssemblyRecipeParser.parseRoles(yaml.getConfigurationSection("inputs"), Instance().getTagMap(),

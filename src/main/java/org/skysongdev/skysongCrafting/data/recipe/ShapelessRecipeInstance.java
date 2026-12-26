@@ -1,5 +1,6 @@
 package org.skysongdev.skysongCrafting.data.recipe;
 
+import org.skysongdev.skysongCrafting.data.menus.ItemSpec;
 import org.bukkit.Material;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
@@ -15,7 +16,7 @@ public class ShapelessRecipeInstance extends RecipeInstance{
     /** Consumption rule per crafting id (lower-case); ids not present consume one. */
     protected Map<String, ConsumptionRule> rulesById = new HashMap<>();
 
-    public ShapelessRecipeInstance(ArrayList<MaterialCount> materialConsumption, OutputInstance output, Material displayItemMaterial, String recipeName, String craftingTableType, String craftingSound, List<SkillRequirement> skillRequirements) {
+    public ShapelessRecipeInstance(ArrayList<MaterialCount> materialConsumption, OutputInstance output, ItemSpec displayItemMaterial, String recipeName, String craftingTableType, String craftingSound, List<SkillRequirement> skillRequirements) {
         super(output, displayItemMaterial, recipeName, craftingTableType, craftingSound, skillRequirements);
         this.materialConsumption = new ArrayList<>(materialConsumption);
         this.materialConsumption.sort(Comparator.comparing(MaterialCount::getId, String.CASE_INSENSITIVE_ORDER));
