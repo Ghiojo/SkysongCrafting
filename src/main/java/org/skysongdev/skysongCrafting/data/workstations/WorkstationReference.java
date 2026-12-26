@@ -1,8 +1,16 @@
 package org.skysongdev.skysongCrafting.data.workstations;
 
+import org.bukkit.Bukkit;
+import org.bukkit.Location;
+import org.bukkit.World;
+import org.bukkit.entity.HumanEntity;
+import org.bukkit.inventory.Inventory;
+import org.bukkit.inventory.ItemStack;
+import org.skysongdev.skysongCrafting.GUI.AbstractWorkbench;
 import org.skysongdev.skysongCrafting.api.WorkstationInfo;
 
 import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
 
 public class WorkstationReference {
@@ -69,6 +77,58 @@ public class WorkstationReference {
             sb.setLength(sb.length() - 1); // Remove trailing semicolon
         }
         return sb.toString();
+    }
+
+    /**
+     * Swaps in a fresh menu built from {@code type} (the workstations.yml entry as just reloaded), so a new
+     * name, icon or layout shows on workstations that were already placed. Players looking at the old menu
+     * are closed out of it; items left in it move to the new menu, and any that don't fit are dropped on
+     * top of the block. If they would have to be dropped but the world isn't loaded, nothing changes.
+     *
+     * @return whether the menu was rebuilt
+     */
+    public boolean rebuild(Workstation type) {
+        AbstractWorkbench oldGui = workstation.getGui();
+        Workstation fresh = type.copy();
+        AbstractWorkbench newGui = fresh.getGui();
+        if (newGui == null) return false;
+        if (oldGui == null) {
+            workstation = fresh;
+            newGui.setReference(this);
+            return true;
+        }
+
+        Inventory oldInventory = oldGui.getInventory();
+        List<ItemStack> inputs = itemsIn(oldInventory, oldGui.getInputSlots());
+        List<ItemStack> outputs = itemsIn(oldInventory, oldGui.getOutputSlots());
+        SlotCarryOver.Plan<ItemStack> plan = SlotCarryOver.plan(inputs, outputs, newGui.getInputSlots(), newGui.getOutputSlots());
+        World world = Bukkit.getWorld(worldName);
+        if (!plan.leftovers().isEmpty() && world == null) return false;
+
+        for (HumanEntity viewer : new ArrayList<>(oldInventory.getViewers())) viewer.closeInventory();
+        for (int slot : oldGui.getInputSlots()) oldInventory.setItem(slot, null);
+        for (int slot : oldGui.getOutputSlots()) oldInventory.setItem(slot, null);
+
+        Inventory newInventory = newGui.getInventory();
+        for (SlotCarryOver.Placement<ItemStack> placement : plan.placements()) {
+            newInventory.setItem(placement.slot(), placement.item());
+        }
+        if (!plan.leftovers().isEmpty()) {
+            Location top = new Location(world, location.get(0) + 0.5, location.get(1) + 1.0, location.get(2) + 0.5);
+            for (ItemStack leftover : plan.leftovers()) world.dropItemNaturally(top, leftover);
+        }
+        workstation = fresh;
+        newGui.setReference(this);
+        return true;
+    }
+
+    private static List<ItemStack> itemsIn(Inventory inventory, List<Integer> slots) {
+        List<ItemStack> items = new ArrayList<>();
+        for (int slot : slots) {
+            ItemStack item = inventory.getItem(slot);
+            if (item != null && !item.getType().isAir()) items.add(item);
+        }
+        return items;
     }
 
     /** @return a copy of this workstation for the public API */
