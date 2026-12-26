@@ -14,8 +14,8 @@ import java.util.Map;
 public class ShapedMarkingRecipeInstance extends ShapedRecipeInstance{
     private ArrayList<Boolean> materialMarks;
 
-    public ShapedMarkingRecipeInstance(OutputInstance output, ItemSpec displayItem, String recipeName, String craftingTableType, String craftingSound, ArrayList<String> materialConsumption, List<SkillRequirement> skillRequirements, ArrayList<Boolean> materialMarks) {
-        super(output, displayItem, recipeName, craftingTableType, craftingSound, materialConsumption, skillRequirements);
+    public ShapedMarkingRecipeInstance(OutputInstance output, ItemSpec displayItem, String recipeName, List<String> craftingTableTypes, String craftingSound, ArrayList<String> materialConsumption, List<SkillRequirement> skillRequirements, ArrayList<Boolean> materialMarks) {
+        super(output, displayItem, recipeName, craftingTableTypes, craftingSound, materialConsumption, skillRequirements);
         this.materialMarks = materialMarks;
     }
 

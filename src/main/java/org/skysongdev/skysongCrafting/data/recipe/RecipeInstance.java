@@ -31,7 +31,7 @@ public abstract class RecipeInstance {
     protected OutputInstance results;
     protected ItemStack displayItem;
     protected List<SkillRequirement> skillRequirements;
-    protected String craftingTableType;
+    protected List<String> craftingTableTypes;
     protected String craftingSound;
     protected List<RecipeCondition> conditions = new ArrayList<>();
     protected String name;
@@ -46,7 +46,7 @@ public abstract class RecipeInstance {
         return craftingSound;
     }
 
-    public RecipeInstance(OutputInstance output, ItemSpec displayItem, String recipeName, String craftingTableType, String craftingSound, List<SkillRequirement> skillRequirements) {
+    public RecipeInstance(OutputInstance output, ItemSpec displayItem, String recipeName, List<String> craftingTableTypes, String craftingSound, List<SkillRequirement> skillRequirements) {
         this.results = output;
         this.name = recipeName;
         ItemStack buffer = MenuItems.build(displayItem, java.util.Map.of());
@@ -62,7 +62,7 @@ public abstract class RecipeInstance {
         buffer.setItemMeta(metaBuffer);
         this.displayItem = buffer;
         this.skillRequirements = skillRequirements;
-        this.craftingTableType = craftingTableType;
+        this.craftingTableTypes = List.copyOf(craftingTableTypes);
         this.craftingSound = craftingSound.toLowerCase();
     }
 
@@ -90,15 +90,22 @@ public abstract class RecipeInstance {
 
     /** @return this recipe for the public API */
     public RecipeInfo toInfo() {
-        return info != null ? info : new RecipeInfo(id, name, craftingTableType);
+        return info != null ? info : new RecipeInfo(id, name, TableTypes.first(craftingTableTypes), java.util.Set.of(), java.util.Set.of(), List.of(),
+                RecipeInfo.UNKNOWN_TYPE, craftingTableTypes);
     }
 
     public ItemStack getDisplayItem() {
         return displayItem;
     }
 
-    public String getCraftingTableType(){
-        return craftingTableType;
+    /** The workstation types this recipe can be crafted on ({@code table_type}), in file order; {@code [ANY]} for all. */
+    public List<String> getCraftingTableTypes(){
+        return craftingTableTypes;
+    }
+
+    /** Whether this recipe can be crafted on a workstation of this type (its workstations.yml key, any case). */
+    public boolean isForTable(String workstationType){
+        return TableTypes.allows(craftingTableTypes, workstationType);
     }
 
     public OutputInstance getResults(){

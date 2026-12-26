@@ -17,8 +17,8 @@ import java.util.Map;
 public class ShapelessMarkingRecipeInstance extends ShapelessRecipeInstance {
     private ArrayList<Boolean> materialMarks;
 
-    public ShapelessMarkingRecipeInstance(ArrayList<MaterialCount> materialConsumption, OutputInstance output, ItemSpec displayItemMaterial, String recipeName, String craftingTableType, String craftingSound, List<SkillRequirement> skillRequirements, ArrayList<Boolean> materialMarks) {
-        super(materialConsumption, output, displayItemMaterial, recipeName, craftingTableType, craftingSound, skillRequirements);
+    public ShapelessMarkingRecipeInstance(ArrayList<MaterialCount> materialConsumption, OutputInstance output, ItemSpec displayItemMaterial, String recipeName, List<String> craftingTableTypes, String craftingSound, List<SkillRequirement> skillRequirements, ArrayList<Boolean> materialMarks) {
+        super(materialConsumption, output, displayItemMaterial, recipeName, craftingTableTypes, craftingSound, skillRequirements);
         this.materialMarks = materialMarks;
     }
 

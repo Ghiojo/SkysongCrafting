@@ -49,10 +49,10 @@ public class AssemblyRecipeInstance extends RecipeInstance {
     private final List<Budget> budgets;
     private final List<TierLadder> tiers;
 
-    public AssemblyRecipeInstance(OutputInstance output, ItemSpec displayItem, String recipeName, String craftingTableType,
+    public AssemblyRecipeInstance(OutputInstance output, ItemSpec displayItem, String recipeName, List<String> craftingTableTypes,
                                   String craftingSound, List<SkillRequirement> skillRequirements, List<InputRole> roles, int priority,
                                   List<Budget> budgets, List<TierLadder> tiers) {
-        super(output, displayItem, recipeName, craftingTableType, craftingSound, skillRequirements);
+        super(output, displayItem, recipeName, craftingTableTypes, craftingSound, skillRequirements);
         this.roles = List.copyOf(roles);
         this.priority = priority;
         this.budgets = List.copyOf(budgets);
@@ -193,11 +193,6 @@ public class AssemblyRecipeInstance extends RecipeInstance {
     /** Higher comes first among assembly recipes matching the same grid. */
     public int getPriority() {
         return priority;
-    }
-
-    /** Whether this recipe can be made on a station of this type. */
-    public boolean isForTable(String tableType) {
-        return "ANY".equalsIgnoreCase(craftingTableType) || craftingTableType.equals(tableType);
     }
 
     /** Which role took each input slot, or {@code null} when the grid doesn't fit this recipe. */

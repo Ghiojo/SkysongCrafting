@@ -15,8 +15,8 @@ public class ShapedRecipeInstance extends RecipeInstance {
     /** One rule per grid slot, parallel to {@link #materialConsumption}; defaults to consume-one. */
     protected List<ConsumptionRule> slotRules = new ArrayList<>();
 
-    public ShapedRecipeInstance(OutputInstance output, ItemSpec displayItem, String recipeName, String craftingTableType, String craftingSound, ArrayList<String> materialConsumption, List<SkillRequirement> skillRequirements) {
-        super(output, displayItem, recipeName, craftingTableType, craftingSound, skillRequirements);
+    public ShapedRecipeInstance(OutputInstance output, ItemSpec displayItem, String recipeName, List<String> craftingTableTypes, String craftingSound, ArrayList<String> materialConsumption, List<SkillRequirement> skillRequirements) {
+        super(output, displayItem, recipeName, craftingTableTypes, craftingSound, skillRequirements);
         this.materialConsumption = materialConsumption;
     }
 

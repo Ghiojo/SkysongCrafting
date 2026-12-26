@@ -66,7 +66,7 @@ public void onCraft(CraftFinishedEvent event) {
 
 | Type | What it does |
 |---|---|
-| `SkysongCraftingApi` | Entry point: `SkysongCraftingApi.get()`, `apiVersion()` (`1.4.0`), `workstations()`, `recipes()`, `recipeTags()`; 1.3.0: `variants()`, `tierLadders()` |
+| `SkysongCraftingApi` | Entry point: `SkysongCraftingApi.get()`, `apiVersion()` (`1.5.0`), `workstations()`, `recipes()`, `recipeTags()`; 1.3.0: `variants()`, `tierLadders()` |
 | `CraftFinishedEvent` | A craft finished: after the ingredients were consumed and the results placed. Player, `WorkstationInfo`, `RecipeInfo`, results (placed stacks), ingredients (copies as they were before the craft), `getYield()` (per result: base amount, final amount, output tags, modifiers applied) and `getRollChanges()` (1.2.0). Not fired for refused crafts |
 | `BrewCraftedEvent` | A brew was taken out of a TheBrewingProject cauldron (glass bottle or SkysongItems scoop), so plugins can count brews as crafts: player, cauldron block, `RecipeInfo` (`brewing/<recipe>`, type `BREW`, tags from `recipe_tags.yml`), result, score, quality, `isCompleted()` (false when it still needs distilling or ageing), brewers, scoop. Not fired for failed brews, cancelled extractions, or distilleries and barrels (1.4.0, only with TheBrewingProject) |
 | `CraftYieldEvent` | Before anything is consumed: listeners add `percent` / `flat` / `multiply` modifiers or cancel with a message (1.2.0, see below) |
@@ -74,7 +74,7 @@ public void onCraft(CraftFinishedEvent event) {
 | `VariantApplyEvent` | When a player clicks an option on a variant station, before anything changes: read the item, set, category, option and costs, `addCost(VariantCost)`, or cancel with a message (1.3.0) |
 | `VariantAppliedEvent` | After a variant was applied: the item before and after, as copies (1.3.0) |
 | `CraftRollEvent` | Before a random output rolls: listeners change entry weights (`weight` by output tag, `weightOf` by index) and `rolls` (1.2.0, see below) |
-| `RecipeInfo` | A recipe: `id` (its file's path under `recipes/` without extension, e.g. `shaped/iron_sword`), `name` (MiniMessage), `tableType`; 1.2.0: `ownTags()`, `tags()` (with groups), `skillRequirements()` (SkysongStats skill and level ids); 1.3.0: `type()` (`SHAPED`, `SHAPELESS`, `SHAPED_MARKING`, `SHAPELESS_MARKING`, `ASSEMBLY`) and `isAssembly()`; 1.4.0: type `BREW` and `isBrew()` for TheBrewingProject recipes |
+| `RecipeInfo` | A recipe: `id` (its file's path under `recipes/` without extension, e.g. `shaped/iron_sword`), `name` (MiniMessage), `tableType`; 1.2.0: `ownTags()`, `tags()` (with groups), `skillRequirements()` (SkysongStats skill and level ids); 1.3.0: `type()` (`SHAPED`, `SHAPELESS`, `SHAPED_MARKING`, `SHAPELESS_MARKING`, `ASSEMBLY`) and `isAssembly()`; 1.4.0: type `BREW` and `isBrew()` for TheBrewingProject recipes; 1.5.0: `tableTypes()` (every workstation a recipe can be crafted on; `tableType` is the first) and `allowsTable(type)` |
 | `Recipes` | Read loaded recipes: `byId`, `all`, `withTag`, `withAnyTag`, `withAllTags` (expanded tags). Also a service of its own (1.2.0) |
 | `RecipeTags` | The recipe/output tag vocabulary: `known()`, `groups()`, `expand(tag)`, `members(group)`, `isValid(tag)`. Also a service of its own (1.2.0) |
 | `Variants` | The looks variant stations offer: `sets()`, `optionsFor(item, player)` (each `VariantOptionInfo`: set, category, option, name, current, skills met, affordable, colour, costs) (1.3.0) |
