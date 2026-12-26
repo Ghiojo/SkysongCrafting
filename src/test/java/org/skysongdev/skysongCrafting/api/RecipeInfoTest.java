@@ -39,6 +39,26 @@ class RecipeInfoTest {
     }
 
     @Test
+    void severalTableTypes() {
+        RecipeInfo info = new RecipeInfo("shaped/hoe", "Hoe", "farmer", Set.of(), Set.of(), List.of(), "SHAPED",
+                List.of("farmer", "forester"));
+        assertEquals("farmer", info.tableType());
+        assertEquals(List.of("farmer", "forester"), info.tableTypes());
+        assertTrue(info.allowsTable("Forester"), "ignores case");
+        assertFalse(info.allowsTable("smith"));
+        assertThrows(UnsupportedOperationException.class, () -> info.tableTypes().add("x"));
+        assertThrows(IllegalArgumentException.class, () -> new RecipeInfo("a", "b", "smith", Set.of(), Set.of(), List.of(),
+                "SHAPED", List.of("farmer")), "tableType must be the first entry");
+    }
+
+    @Test
+    void oldConstructorsGiveOneTableType() {
+        assertEquals(List.of("anvil"), new RecipeInfo("a", "b", "anvil").tableTypes());
+        assertEquals(List.of("anvil"), new RecipeInfo("a", "b", "anvil", Set.of(), Set.of(), List.of(), "SHAPED").tableTypes());
+        assertTrue(new RecipeInfo("a", "b", "ANY").allowsTable("anything"));
+    }
+
+    @Test
     void refusesNulls() {
         assertThrows(NullPointerException.class, () -> new RecipeInfo("a", "b", "c", null, Set.of(), List.of()));
         assertThrows(NullPointerException.class, () -> new SkillRequirementInfo(null, "novice"));

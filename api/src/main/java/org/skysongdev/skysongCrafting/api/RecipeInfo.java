@@ -21,8 +21,9 @@ import java.util.TreeSet;
  *                          recipes apart: it only changes when the file is renamed or moved.
  * @param name              the recipe's {@code name} as written in its file, in MiniMessage format, such as
  *                          {@code <gold>Iron Sword}. For display only; two recipes can share a name.
- * @param tableType         the workstation type the recipe needs ({@code table_type}, a key in
- *                          {@code workstations.yml}), or {@code ANY}
+ * @param tableType         the first workstation type the recipe can be crafted on ({@code table_type}, a key
+ *                          in {@code workstations.yml}), or {@code ANY}. A recipe can list several since 1.5.0:
+ *                          see {@link #tableTypes()} and {@link #allowsTable(String)}.
  * @param ownTags           the recipe tags written in the recipe file's {@code recipe_tags:} list, without the
  *                          ones {@code recipe_tags.yml} adds. Sorted and unmodifiable. Since 1.2.0.
  * @param tags              every recipe tag the recipe has: its own tags, the tags {@code recipe_tags.yml}'s
@@ -34,10 +35,13 @@ import java.util.TreeSet;
  *                          {@code SHAPED_MARKING}, {@code SHAPELESS_MARKING} or {@code ASSEMBLY}, or
  *                          {@value #BREW_TYPE} for a TheBrewingProject recipe in a {@link BrewCraftedEvent} (1.4.0);
  *                          {@code UNKNOWN} when built without one. Since 1.3.0.
+ * @param tableTypes        every workstation type the recipe can be crafted on, in file order, starting with
+ *                          {@code tableType}; {@code [ANY]} for any workstation. Unmodifiable. Since 1.5.0.
  * @since 1.1.0
  */
 public record RecipeInfo(String id, String name, String tableType, Set<String> ownTags, Set<String> tags,
-                         List<SkillRequirementInfo> skillRequirements, String type) {
+                         List<SkillRequirementInfo> skillRequirements, String type,
+                         List<String> tableTypes) {
     /** {@link #type()} when a recipe was built without one. @since 1.3.0 */
     public static final String UNKNOWN_TYPE = "UNKNOWN";
     /** {@link #type()} of a TheBrewingProject recipe, as {@link BrewCraftedEvent} gives it. @since 1.4.0 */
@@ -57,6 +61,19 @@ public record RecipeInfo(String id, String name, String tableType, Set<String> o
         allTags.addAll(ownTags);
         tags = sortedCopy(allTags, "tags");
         skillRequirements = List.copyOf(Objects.requireNonNull(skillRequirements, "skillRequirements"));
+        Objects.requireNonNull(tableTypes, "tableTypes");
+        tableTypes = tableTypes.isEmpty() ? List.of(tableType) : List.copyOf(tableTypes);
+        if (!tableTypes.get(0).equals(tableType)) {
+            throw new IllegalArgumentException("tableTypes must start with tableType '" + tableType + "', got " + tableTypes);
+        }
+    }
+
+    /**
+     * A recipe crafted on one workstation type. Kept so code built against API 1.3.0 and 1.4.0 still compiles and runs.
+     */
+    public RecipeInfo(String id, String name, String tableType, Set<String> ownTags, Set<String> tags,
+                      List<SkillRequirementInfo> skillRequirements, String type) {
+        this(id, name, tableType, ownTags, tags, skillRequirements, type, List.of(tableType));
     }
 
     /**
@@ -68,7 +85,7 @@ public record RecipeInfo(String id, String name, String tableType, Set<String> o
      * @param tableType see {@link #tableType()}
      */
     public RecipeInfo(String id, String name, String tableType) {
-        this(id, name, tableType, Set.of(), Set.of(), List.of(), UNKNOWN_TYPE);
+        this(id, name, tableType, Set.of(), Set.of(), List.of(), UNKNOWN_TYPE, List.of(tableType));
     }
 
     /**
@@ -76,7 +93,22 @@ public record RecipeInfo(String id, String name, String tableType, Set<String> o
      */
     public RecipeInfo(String id, String name, String tableType, Set<String> ownTags, Set<String> tags,
                       List<SkillRequirementInfo> skillRequirements) {
-        this(id, name, tableType, ownTags, tags, skillRequirements, UNKNOWN_TYPE);
+        this(id, name, tableType, ownTags, tags, skillRequirements, UNKNOWN_TYPE, List.of(tableType));
+    }
+
+    /**
+     * Whether the recipe can be crafted on a workstation of this type: one of {@link #tableTypes()} is {@code ANY}
+     * or equals it ignoring case.
+     *
+     * @param workstationType a workstation type, its key in {@code workstations.yml}
+     * @return true when the recipe can be crafted there
+     * @since 1.5.0
+     */
+    public boolean allowsTable(String workstationType) {
+        for (String table : tableTypes) {
+            if ("ANY".equalsIgnoreCase(table) || table.equalsIgnoreCase(workstationType)) return true;
+        }
+        return false;
     }
 
     /** Whether this is an assembly recipe ({@code recipe_type: ASSEMBLY}). @since 1.3.0 */

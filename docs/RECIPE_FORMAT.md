@@ -12,12 +12,27 @@ decides how the file is read.
 | `recipe_type` | `SHAPED`, `SHAPELESS`, `SHAPED_MARKING`, `SHAPELESS_MARKING`, `ASSEMBLY` (see [Assembly recipes](#assembly-recipes)) |
 | `icon` | Item shown on the craft button: a material (`BOWL`), or a map with `material` and optionally `item_model` and `custom_model_data`, as menu buttons take. See [Icons](#icons) |
 | `name` | Recipe name on the craft button (MiniMessage) |
-| `table_type` | Key of the workstation (from `workstations.yml`) this recipe can be crafted on, or `ANY` |
+| `table_type` | Key of the workstation (from `workstations.yml`) this recipe can be crafted on, a list of keys, or `ANY`. See [Workstations](#workstations) |
 | `sound` | Sound key played on craft, e.g. `entity.villager.work_toolsmith` |
 | `output` | `type:file`, e.g. `basic:iron_ingot` or `composite:add_layer` |
 | `skill_requirements` | List of `skill:level`, e.g. `["metalworking:novice"]`; may be empty. See [Skill requirements](#skill-requirements) |
 | `recipe_tags` | Optional list of recipe tags, e.g. `[bulk_goods, nails]`. See [Recipe tags](#recipe-tags) |
 | `yield` | Optional `open` or `locked`: whether other plugins may change how much the recipe makes. See [Yield](#yield) |
+
+## Workstations
+
+`table_type` names where the recipe can be crafted: one `workstations.yml` key, a list of keys, or `ANY`.
+Keys match ignoring case.
+
+```yaml
+table_type: farmer
+table_type: [farmer, forester]
+table_type: ANY
+```
+
+A key that isn't loaded from `workstations.yml` is warned about on load. When several recipes match the same
+grid, the ones this workstation can craft come first; the red button of one it can't lists the workstations
+that can.
 
 ## Icons
 

@@ -16,8 +16,8 @@ public class ShapelessRecipeInstance extends RecipeInstance{
     /** Consumption rule per crafting id (lower-case); ids not present consume one. */
     protected Map<String, ConsumptionRule> rulesById = new HashMap<>();
 
-    public ShapelessRecipeInstance(ArrayList<MaterialCount> materialConsumption, OutputInstance output, ItemSpec displayItemMaterial, String recipeName, String craftingTableType, String craftingSound, List<SkillRequirement> skillRequirements) {
-        super(output, displayItemMaterial, recipeName, craftingTableType, craftingSound, skillRequirements);
+    public ShapelessRecipeInstance(ArrayList<MaterialCount> materialConsumption, OutputInstance output, ItemSpec displayItemMaterial, String recipeName, List<String> craftingTableTypes, String craftingSound, List<SkillRequirement> skillRequirements) {
+        super(output, displayItemMaterial, recipeName, craftingTableTypes, craftingSound, skillRequirements);
         this.materialConsumption = new ArrayList<>(materialConsumption);
         this.materialConsumption.sort(Comparator.comparing(MaterialCount::getId, String.CASE_INSENSITIVE_ORDER));
     }

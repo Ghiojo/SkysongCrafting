@@ -48,7 +48,6 @@ import java.util.HashSet;
 import java.util.Set;
 import java.util.List;
 import java.util.Locale;
-import java.util.Objects;
 import java.util.concurrent.ThreadLocalRandom;
 
 import static org.skysongdev.skysongCrafting.utils.Constants.PLUGIN_TAG;
@@ -138,10 +137,8 @@ public abstract class AbstractWorkbench implements InventoryHolder {
             inventory.setItem(craftingButtonLocation, button);
             return;
         }
-        // "ANY" means the recipe can be crafted on any workbench type. (The old condition had this inverted.)
-        String requiredTable = foundRecipes.get(recipeIndex).getCraftingTableType();
-        if(!Objects.equals(requiredTable, type) && !"ANY".equalsIgnoreCase(requiredTable)){
-            inventory.setItem(craftingButtonLocation, GUIUtils.Instance().GUI_CRAFT_WRONG_WORKBENCH_BUTTON);
+        if(!foundRecipes.get(recipeIndex).isForTable(type)){
+            inventory.setItem(craftingButtonLocation, wrongWorkbenchButton(foundRecipes.get(recipeIndex)));
             return;
         }
         RecipeInstance current = foundRecipes.get(recipeIndex);
@@ -156,6 +153,43 @@ public abstract class AbstractWorkbench implements InventoryHolder {
             assemblyLines = budgetLines(check);
         }
         inventory.setItem(craftingButtonLocation, withLore(previewButton(player, current), assemblyLines));
+    }
+
+    /**
+     * Moves the recipes this workstation can craft ahead of the ones it can't, keeping each group's order, so two
+     * recipes with the same ingredients for different workstations open on the one that works here.
+     */
+    protected void putThisTableFirst(){
+        List<RecipeInstance> here = new ArrayList<>();
+        List<RecipeInstance> elsewhere = new ArrayList<>();
+        for(RecipeInstance recipe : foundRecipes) (recipe.isForTable(type) ? here : elsewhere).add(recipe);
+        foundRecipes.clear();
+        foundRecipes.addAll(here);
+        foundRecipes.addAll(elsewhere);
+    }
+
+    /** The red button for a recipe this workstation can't craft, listing the workstations that can. */
+    private static ItemStack wrongWorkbenchButton(RecipeInstance recipe){
+        MiniMessage mm = SkysongCrafting.GetMM();
+        List<Component> lines = new ArrayList<>();
+        for(String table : recipe.getCraftingTableTypes()){
+            org.skysongdev.skysongCrafting.data.workstations.Workstation workstation = workstationType(table);
+            // Workstation names are MiniMessage, as the menu title uses them; unknown ids are shown as written.
+            Component label = workstation != null ? mm.deserialize(workstation.getType())
+                    : mm.deserialize("<gray>" + mm.escapeTags(table) + " (not loaded)");
+            lines.add(mm.deserialize("<red>- ").append(label));
+        }
+        return withLore(GUIUtils.Instance().GUI_CRAFT_WRONG_WORKBENCH_BUTTON, lines);
+    }
+
+    /** The loaded workstation type with this workstations.yml key, ignoring case; null if none. */
+    private static org.skysongdev.skysongCrafting.data.workstations.Workstation workstationType(String key){
+        java.util.Map<String, org.skysongdev.skysongCrafting.data.workstations.Workstation> types =
+                org.skysongdev.skysongCrafting.utils.Utils.Instance().getWorkstationTypes();
+        for(java.util.Map.Entry<String, org.skysongdev.skysongCrafting.data.workstations.Workstation> entry : types.entrySet()){
+            if(entry.getKey().equalsIgnoreCase(key)) return entry.getValue();
+        }
+        return null;
     }
 
     /** The yellow button for an assembly craft whose tiers or budgets don't fit, or that a listener refused. */
