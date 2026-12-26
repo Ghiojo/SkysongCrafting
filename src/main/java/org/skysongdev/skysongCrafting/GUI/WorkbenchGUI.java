@@ -14,9 +14,10 @@ import java.util.ArrayList;
 
 public class WorkbenchGUI extends AbstractWorkbench {
 
+    /** The menu title is the workstation's {@code name} from workstations.yml (MiniMessage allowed). */
     public WorkbenchGUI(String type, ItemStack icon, String name, WorkbenchGUIType guiType) {
         super(type, icon, name, guiType);
-        inventory = SkysongCrafting.Instance().getServer().createInventory(this, 54, SkysongCrafting.GetMM().deserialize("<green>Workbench: " + type.substring(0, 1).toUpperCase() + type.substring(1)));
+        inventory = SkysongCrafting.Instance().getServer().createInventory(this, 54, SkysongCrafting.GetMM().deserialize("<green>" + name));
         foundRecipes = new ArrayList<RecipeInstance>();
         craftingButtonLocation = 16;
         SetupGUI();
