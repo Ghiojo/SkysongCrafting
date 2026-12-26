@@ -95,6 +95,25 @@ public class Utils {
         return workstationTypes;
     }
 
+    /**
+     * The workstation type with this workstations.yml id, ignoring case, or {@code null}.
+     * An exact match wins, so ids that differ only in case still each work when typed exactly.
+     */
+    public Workstation findWorkstationType(String id) {
+        return findIgnoringCase(workstationTypes, id);
+    }
+
+    /** {@code map.get(key)}, else the value of the first key equal to it ignoring case; {@code null} if none. */
+    public static <V> V findIgnoringCase(Map<String, V> map, String key) {
+        if (key == null) return null;
+        V exact = map.get(key);
+        if (exact != null) return exact;
+        for (Map.Entry<String, V> entry : map.entrySet()) {
+            if (entry.getKey().equalsIgnoreCase(key)) return entry.getValue();
+        }
+        return null;
+    }
+
     public static Utils Instance(){
         if(instance == null){
             instance = new Utils();

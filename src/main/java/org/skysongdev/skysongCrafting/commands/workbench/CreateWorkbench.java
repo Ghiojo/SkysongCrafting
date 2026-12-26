@@ -18,6 +18,9 @@ import org.skysongdev.skysongCrafting.utils.Utils;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
+import java.util.Set;
+import java.util.TreeSet;
 import java.util.UUID;
 
 import static org.skysongdev.skysongCrafting.utils.Constants.PLUGIN_TAG;
@@ -29,9 +32,14 @@ public class CreateWorkbench implements TabExecutor {
             sender.sendMessage(SkysongCrafting.GetMM().deserialize(PLUGIN_TAG + "<red>No workbench type provided! Usage: /sc workbench create <type>"));
             return true;
         }
-        Workstation workstationType = Utils.Instance().getWorkstationTypes().get(args[0].toLowerCase());
+        // Ids are the workstations.yml keys as written; match them ignoring case (lower-casing the input broke ids with capitals).
+        Workstation workstationType = Utils.Instance().findWorkstationType(args[0]);
         if(workstationType == null){
-            sender.sendMessage(SkysongCrafting.GetMM().deserialize(PLUGIN_TAG + "<red>Invalid workbench type provided!"));
+            Set<String> loaded = new TreeSet<>(String.CASE_INSENSITIVE_ORDER);
+            loaded.addAll(Utils.Instance().getWorkstationTypes().keySet());
+            String known = loaded.isEmpty() ? "none (check workstations.yml and the console)" : String.join(", ", loaded);
+            sender.sendMessage(SkysongCrafting.GetMM().deserialize(PLUGIN_TAG + "<red>Invalid workbench type provided! Loaded types: <white>"
+                    + SkysongCrafting.GetMM().escapeTags(known)));
             return true;
         }
         Player target;
@@ -82,7 +90,7 @@ public class CreateWorkbench implements TabExecutor {
     public @Nullable List<String> onTabComplete(@NotNull CommandSender sender, @NotNull Command command, @NotNull String label, @NotNull String @NotNull [] args) {
         if(args.length == 1){
             ArrayList<String> completions = new ArrayList<>(Utils.Instance().getWorkstationTypes().keySet());
-            return completions.stream().filter(a -> a.startsWith(args[0])).toList();
+            return completions.stream().filter(a -> a.toLowerCase(Locale.ROOT).startsWith(args[0].toLowerCase(Locale.ROOT))).toList();
         }
         if(args.length == 2){
             ArrayList<String> completions = new ArrayList<>();
