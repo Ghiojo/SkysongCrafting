@@ -10,7 +10,7 @@ decides how the file is read.
 | Key | Meaning |
 |---|---|
 | `recipe_type` | `SHAPED`, `SHAPELESS`, `SHAPED_MARKING`, `SHAPELESS_MARKING`, `ASSEMBLY` (see [Assembly recipes](#assembly-recipes)) |
-| `icon` | Material shown on the craft button |
+| `icon` | Item shown on the craft button: a material (`BOWL`), or a map with `material` and optionally `item_model` and `custom_model_data`, as menu buttons take. See [Icons](#icons) |
 | `name` | Recipe name on the craft button (MiniMessage) |
 | `table_type` | Key of the workstation (from `workstations.yml`) this recipe can be crafted on, or `ANY` |
 | `sound` | Sound key played on craft, e.g. `entity.villager.work_toolsmith` |
@@ -18,6 +18,28 @@ decides how the file is read.
 | `skill_requirements` | List of `skill:level`, e.g. `["metalworking:novice"]`; may be empty. See [Skill requirements](#skill-requirements) |
 | `recipe_tags` | Optional list of recipe tags, e.g. `[bulk_goods, nails]`. See [Recipe tags](#recipe-tags) |
 | `yield` | Optional `open` or `locked`: whether other plugins may change how much the recipe makes. See [Yield](#yield) |
+
+## Icons
+
+`icon` is a material name, or a map so the craft button can match the resource pack:
+
+```yaml
+icon: BOWL
+
+icon:
+  material: PAPER
+  item_model: "skysong:beef_stew"             # namespace:path, lowercase
+  custom_model_data:                          # each list is optional
+    floats: [3]
+    strings: ["stew"]
+    flags: [true]
+    colors: ["#8B4513"]                       # #RRGGBB, R,G,B or an RGB number
+```
+
+The keys are the same as menu buttons' (see `VARIANT_FORMAT.md`). The button's name and lore always come
+from the recipe (`name` and the output strings), so `name` or `lore` inside `icon` is not used. A missing
+`icon` is `RED_WOOL`. An unknown material or a malformed `item_model` or `custom_model_data` is logged and
+the recipe is not loaded.
 
 ## Skill requirements
 

@@ -1,5 +1,6 @@
 package org.skysongdev.skysongCrafting.data.recipe;
 
+import org.skysongdev.skysongCrafting.data.menus.ItemSpec;
 import org.bukkit.Material;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
@@ -13,7 +14,7 @@ import java.util.Map;
 public class ShapedMarkingRecipeInstance extends ShapedRecipeInstance{
     private ArrayList<Boolean> materialMarks;
 
-    public ShapedMarkingRecipeInstance(OutputInstance output, Material displayItem, String recipeName, String craftingTableType, String craftingSound, ArrayList<String> materialConsumption, List<SkillRequirement> skillRequirements, ArrayList<Boolean> materialMarks) {
+    public ShapedMarkingRecipeInstance(OutputInstance output, ItemSpec displayItem, String recipeName, String craftingTableType, String craftingSound, ArrayList<String> materialConsumption, List<SkillRequirement> skillRequirements, ArrayList<Boolean> materialMarks) {
         super(output, displayItem, recipeName, craftingTableType, craftingSound, materialConsumption, skillRequirements);
         this.materialMarks = materialMarks;
     }
