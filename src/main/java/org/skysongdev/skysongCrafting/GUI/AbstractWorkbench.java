@@ -478,19 +478,12 @@ public abstract class AbstractWorkbench implements InventoryHolder {
             Bukkit.getPluginManager().callEvent(new CraftFinishedEvent(player, reference.toInfo(), recipeInfo, madeResults, ingredients, outcomes, rollChanges));
         }
 
+        // The sound key was checked while the recipe loaded; "" means the recipe crafts silently.
         String soundName = recipe.getCraftingSound();
         if (soundName != null && !soundName.isBlank()) {
-            try {
-                String key = soundName.toLowerCase(Locale.ROOT);
-                org.bukkit.Sound bSound = Registry.SOUND_EVENT.get(new NamespacedKey("minecraft", key));
-                if (bSound != null) {
-                    player.playSound(player.getLocation(), bSound, 1.0f, 1.0f);
-                } else {
-                    Bukkit.getLogger().warning("Sound not found: " + soundName);
-                }
-            } catch (IllegalArgumentException e) {
-                Bukkit.getLogger().warning("Invalid sound key: " + soundName);
-            }
+            NamespacedKey soundKey = NamespacedKey.fromString(soundName);
+            org.bukkit.Sound bSound = soundKey == null ? null : Registry.SOUND_EVENT.get(soundKey);
+            if (bSound != null) player.playSound(player.getLocation(), bSound, 1.0f, 1.0f);
         }
 
         CheckForRecipes(player);

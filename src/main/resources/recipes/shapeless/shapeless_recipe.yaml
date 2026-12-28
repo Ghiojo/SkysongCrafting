@@ -7,8 +7,7 @@ recipe_type: "SHAPELESS"
 # Craftsman table type the recipe was made for
 table_type: "craftsman"
 
-# Sound to play when crafting the item, use PaperMC's "sound" enums
-# https://hub.spigotmc.org/javadocs/bukkit/org/bukkit/Sound.html
+# Sound to play when crafting, as a Minecraft sound key with dots (leave it out for the default, "none" for silence)
 sound: "entity.villager.work_toolsmith"
 
 # Name of the recipe that shows up on the icon

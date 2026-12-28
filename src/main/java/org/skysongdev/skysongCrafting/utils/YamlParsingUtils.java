@@ -10,6 +10,7 @@ import org.skysongdev.skysongCrafting.data.tiers.TierLadder;
 import org.skysongdev.skysongCrafting.data.tiers.TierLadderParser;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
+import org.bukkit.NamespacedKey;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.skysongdev.skysongCrafting.GUI.WorkbenchGUIType;
 import org.skysongdev.skysongCrafting.SkysongCrafting;
@@ -154,14 +155,22 @@ public class YamlParsingUtils {
     public static void InstanceTags(){
         Instance().tagMap.clear();
         Map<String, List<String>> raw = new LinkedHashMap<>();
-        for(File file : TAGS_PATH.toFile().listFiles()){
-            if(file.isFile() && file.getName().endsWith(".yaml")){
+        File[] tagFiles = TAGS_PATH.toFile().listFiles();
+        if(tagFiles == null) tagFiles = new File[0];
+        Arrays.sort(tagFiles);
+        for(File file : tagFiles){
+            String lower = file.getName().toLowerCase(Locale.ROOT);
+            if(file.isFile() && (lower.endsWith(".yml") || lower.endsWith(".yaml"))){
                 YamlConfiguration yaml = YamlConfiguration.loadConfiguration(file);
                 String tagId = yaml.getString("tag_id", "NONE");
                 List<String> items = yaml.getStringList("items");
                 if(items.isEmpty()){
                     SkysongCrafting.Instance().getLogger().warning("Tag " + tagId + " is empty!");
                     continue;
+                }
+                if(raw.containsKey(tagId)){
+                    SkysongCrafting.Instance().getLogger().warning("Tag " + tagId + " in " + file.getName()
+                            + " has the same tag_id as an earlier file in tags/; this file's items replace the earlier ones.");
                 }
                 raw.put(tagId, items);
             }
@@ -190,7 +199,11 @@ public class YamlParsingUtils {
             SkysongCrafting.Instance().getLogger().warning("Recipe " + file.getName() + ": " + e.getMessage() + ". Recipe not loaded.");
             return;
         }
-        String sound = yaml.getString("sound", "ENTITY_VILLAGER_WORK_TOOLSMITH");
+        String sound = CraftSound.key(yaml.getString("sound"));
+        if(!sound.isEmpty() && soundMissing(sound)){
+            SkysongCrafting.Instance().getLogger().warning(CraftSound.unknownWarning("Recipe " + file.getName(), sound));
+            sound = "";
+        }
         List<SkillRequirement> skillRequirements = readSkillRequirements(file, yaml);
         if(skillRequirements == null) return; // invalid skill or level; already warned
 
@@ -296,7 +309,12 @@ public class YamlParsingUtils {
         }
         File outputFile = resolveYamlFile(OUTPUT_PATH.resolve(outputString[0].toLowerCase()), outputString[1]);
         if(outputFile == null){
-            SkysongCrafting.Instance().getLogger().warning("Recipe " + file.getName() + " references output '" + outputString[0] + ":" + outputString[1] + "' but no such file exists. Recipe not loaded.");
+            String folder = outputString[0].toLowerCase(Locale.ROOT);
+            // Older versions shipped the random_id example in output/randomID/, which was never read.
+            String hint = outputType == OutputType.RANDOM_ID && resolveYamlFile(OUTPUT_PATH.resolve("randomID"), outputString[1]) != null
+                    ? " It is in output/randomID/; random_id outputs are read from output/random_id/, so move the file there."
+                    : " Expected output/" + folder + "/" + outputString[1] + ".yml or .yaml.";
+            SkysongCrafting.Instance().getLogger().warning("Recipe " + file.getName() + " references output '" + outputString[0] + ":" + outputString[1] + "' but no such file exists. Recipe not loaded." + hint);
             return null;
         }
         OutputInstance output = parseOutputInstance(outputFile, outputType, catalog);
@@ -307,19 +325,6 @@ public class YamlParsingUtils {
         return output;
     }
 
-    /** Flattens the 5x5 {@code pattern} rows into one list of 25 ingredient tokens; {@code null} if the key is missing. */
-    private static ArrayList<String> readPattern(YamlConfiguration yaml){
-        List<?> rows = yaml.getList("pattern");
-        if(rows == null) return null;
-        ArrayList<String> pattern1D = new ArrayList<>();
-        for(Object row : rows){
-            if(row instanceof List<?> cells){
-                for(Object cell : cells) pattern1D.add(cell == null ? "" : String.valueOf(cell));
-            }
-        }
-        return pattern1D;
-    }
-
     /**
      * Registers a shaped recipe under every tag combination of its pattern.
      * @param markingPattern {@code null} for a plain SHAPED recipe, the marks for SHAPED_MARKING
@@ -328,25 +333,32 @@ public class YamlParsingUtils {
     private static List<RecipeInstance> registerShaped(File file, YamlConfiguration yaml, OutputInstance output, ItemSpec icon, String name,
                                        List<String> tableTypes, String sound, List<SkillRequirement> skillRequirements,
                                        List<RecipeCondition> conditions, ArrayList<Boolean> markingPattern){
-        ArrayList<String> pattern1D = readPattern(yaml);
-        if(pattern1D == null){
+        List<?> rows = yaml.getList("pattern");
+        if(rows == null){
             SkysongCrafting.Instance().getLogger().warning("Recipe " + file.getName() + " has no 'pattern'. Recipe not loaded.");
             return List.of();
         }
+        // A pattern smaller than 5x5 is registered at every position it fits in the grid.
+        List<ShapedPattern.Placement> placements = ShapedPattern.placements(rows,
+                markingPattern == null ? List.of() : markingPattern, "Recipe " + file.getName(),
+                SkysongCrafting.Instance().getLogger()::warning);
+        if(placements == null) return List.of(); // already warned
         List<RecipeInstance> registered = new ArrayList<>();
-        List<ConsumptionRule> slotRules = consumptionRules(pattern1D);
-        List<List<String>> combinations = org.skysongdev.skysongCrafting.utils.Utils.generateTagCombinations(stripConsumption(pattern1D));
-
-        for (List<String> combination : combinations) {
-            ArrayList<String> key = new ArrayList<>(combination);
-            ShapedRecipeInstance recipe = markingPattern == null
-                    ? new ShapedRecipeInstance(output, icon, name, tableTypes, sound, key, skillRequirements)
-                    : new ShapedMarkingRecipeInstance(output, icon, name, tableTypes, sound, key, skillRequirements, markingPattern);
-            recipe.setSlotRules(slotRules);
-            recipe.setConditions(conditions);
-            recipe.setId(recipeId(RECIPES_PATH, file.toPath()));
-            Instance().getShapedRecipeMap().computeIfAbsent(key, k -> new ArrayList<>()).add(recipe);
-            registered.add(recipe);
+        for (ShapedPattern.Placement placement : placements) {
+            List<ConsumptionRule> slotRules = consumptionRules(placement.cells());
+            List<List<String>> combinations = org.skysongdev.skysongCrafting.utils.Utils.generateTagCombinations(stripConsumption(placement.cells()));
+            for (List<String> combination : combinations) {
+                ArrayList<String> key = new ArrayList<>(combination);
+                ShapedRecipeInstance recipe = markingPattern == null
+                        ? new ShapedRecipeInstance(output, icon, name, tableTypes, sound, key, skillRequirements)
+                        : new ShapedMarkingRecipeInstance(output, icon, name, tableTypes, sound, key, skillRequirements,
+                                new ArrayList<>(placement.marks()));
+                recipe.setSlotRules(slotRules);
+                recipe.setConditions(conditions);
+                recipe.setId(recipeId(RECIPES_PATH, file.toPath()));
+                Instance().getShapedRecipeMap().computeIfAbsent(key, k -> new ArrayList<>()).add(recipe);
+                registered.add(recipe);
+            }
         }
         return registered;
     }
@@ -413,6 +425,12 @@ public class YamlParsingUtils {
         recipe.setId(recipeId(RECIPES_PATH, file.toPath()));
         Instance().addAssemblyRecipe(recipe);
         return List.of(recipe);
+    }
+
+    /** Whether a sound key names no Minecraft sound (checked once while loading, not on every craft). */
+    private static boolean soundMissing(String key){
+        NamespacedKey namespaced = NamespacedKey.fromString(key, null);
+        return namespaced == null || org.bukkit.Registry.SOUND_EVENT.get(namespaced) == null;
     }
 
     /** Skills and levels by skills.yml id, alias or name, as recipes write them. */

@@ -63,7 +63,7 @@ public abstract class RecipeInstance {
         this.displayItem = buffer;
         this.skillRequirements = skillRequirements;
         this.craftingTableTypes = List.copyOf(craftingTableTypes);
-        this.craftingSound = craftingSound.toLowerCase();
+        this.craftingSound = craftingSound == null ? "" : craftingSound.toLowerCase(java.util.Locale.ROOT);
     }
 
     public void setId(String id) {

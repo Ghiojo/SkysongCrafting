@@ -111,11 +111,11 @@ public class GUIListener implements Listener {
 
                 if (Objects.equals(value, NEXT_CRAFT)) {
                     gui.NextRecipe(player);
-                    org.bukkit.Sound bSound = Registry.SOUND_EVENT.get(new NamespacedKey("minecraft", "ui_button_click"));
+                    org.bukkit.Sound bSound = Registry.SOUND_EVENT.get(new NamespacedKey("minecraft", "ui.button.click"));
                     if (bSound != null) player.playSound(player.getLocation(), bSound, 1.0f, 1.0f);
                 } else if (Objects.equals(value, PREV_CRAFT)) {
                     gui.PreviousRecipe(player);
-                    Sound bSound = Registry.SOUND_EVENT.get(new NamespacedKey("minecraft", "ui_button_click"));
+                    Sound bSound = Registry.SOUND_EVENT.get(new NamespacedKey("minecraft", "ui.button.click"));
                     if (bSound != null) player.playSound(player.getLocation(), bSound, 1.0f, 1.0f);
                 } else if (Objects.equals(value, "craft")) {
                     gui.CraftItem(player);

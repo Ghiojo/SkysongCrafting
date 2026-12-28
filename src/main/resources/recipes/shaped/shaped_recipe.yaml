@@ -7,8 +7,7 @@ recipe_type: "SHAPED"
 # Craftsman table type the recipe was made for
 table_type: "craftsman"
 
-# Sound to play when crafting the item, use PaperMC's "sound" enums
-# https://hub.spigotmc.org/javadocs/bukkit/org/bukkit/Sound.html
+# Sound to play when crafting, as a Minecraft sound key with dots (leave it out for the default, "none" for silence)
 sound: "entity.villager.work_toolsmith"
 
 # Name of the recipe that shows up on the icon
@@ -34,12 +33,12 @@ output: "basic:basic_output"
 skill_requirements:
   - "metalworking:novice"
 
-# Ingredients of the recipe in a 5x5 grid, use "" for empty slots.
-# The strings in each slot are the SkysongItems material_id of the required item. Use "#tag_id" to accept any item of a tag.
+# Ingredients of the recipe: rows of the SkysongItems material_id of each slot, "" for an empty slot.
+# Every row has the same number of cells, at most 5 rows of 5. A full 5x5 pattern only matches where it is
+# written; a smaller one (this nail is 2 wide and 3 tall) matches anywhere it fits in the 5x5 grid, with its
+# blank cells and every slot around it empty. Use "#tag_id" to accept any item of a tag.
 # Suffixes change how a slot is consumed: "wand^2" takes 2 charges instead of the item, "anvil!keep" leaves it. See docs/RECIPE_FORMAT.md.
 pattern:
-  - [ "","","","","" ]
-  - [ "","","","","" ]
-  - [ "","","","","" ]
-  - [ "","","","","" ]
-  - [ "","","","","" ]
+  - [ "copper_nugget", "copper_nugget" ]
+  - [ "", "copper_nugget" ]
+  - [ "", "copper_nugget" ]
