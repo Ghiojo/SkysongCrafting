@@ -20,7 +20,7 @@ public final class VariantMenu {
     }
 
     /**
-     * Merges the categories of the sets that apply to the item, by id, in the order the station lists its sets;
+     * Merges the categories of the sets that apply to the item, by id, in the order the station offers its sets;
      * options keep their file order, each set's after the one before. Categories without options are left out.
      */
     public static List<Category> categories(List<VariantSet> applicable) {

@@ -2,6 +2,7 @@ package org.skysongdev.skysongCrafting.utils;
 
 import org.skysongdev.skysongCrafting.data.menus.ItemSpec;
 import org.skysongdev.skysongCrafting.data.variants.VariantSet;
+import org.skysongdev.skysongCrafting.data.variants.VariantStations;
 import org.skysongdev.skysongCrafting.data.variants.VariantSetParser;
 import org.skysongdev.skysongCrafting.data.menus.MenuLayout;
 import org.skysongdev.skysongCrafting.data.menus.MenuLayoutParser;
@@ -493,7 +494,7 @@ public class YamlParsingUtils {
         return marks;
     }
 
-    /** A VARIANT station: its menu and variant sets must have loaded, or the station is not loaded. */
+    /** A VARIANT station: its menu must have loaded, or the station is not loaded. */
     private static Workstation variantStation(YamlConfiguration config, String key, String name, String icon){
         String menuId = config.getString(key + ".menu", "variant_default");
         MenuLayout menu = Instance().getMenuLayouts().get(menuId);
@@ -502,20 +503,12 @@ public class YamlParsingUtils {
                     + "' isn't a loaded file in menus/. Workstation not loaded.");
             return null;
         }
-        List<String> setIds = config.getStringList(key + ".variant_sets");
-        if(setIds.isEmpty()){
-            SkysongCrafting.Instance().getLogger().warning("workstations.yml '" + key + "': a VARIANT station needs 'variant_sets'. Workstation not loaded.");
-            return null;
-        }
-        List<VariantSet> sets = new ArrayList<>();
-        for(String setId : setIds){
-            VariantSet set = Instance().getVariantSets().get(setId.trim());
-            if(set == null){
-                SkysongCrafting.Instance().getLogger().warning("workstations.yml '" + key + "': variant set '" + setId
-                        + "' isn't a loaded file in variants/; the station offers the others.");
-                continue;
-            }
-            sets.add(set);
+        // A set's own table_type chooses the station; variant_sets can only add more.
+        List<VariantSet> sets = VariantStations.setsFor(key, config.getStringList(key + ".variant_sets"),
+                Instance().getVariantSets(), SkysongCrafting.Instance().getLogger()::warning);
+        if(sets.isEmpty()){
+            SkysongCrafting.Instance().getLogger().warning("workstations.yml '" + key + "': no variant set offers anything here"
+                    + " (none has it in table_type, and it lists none in variant_sets). The station shows nothing.");
         }
         return new Workstation(name, icon, WorkbenchGUIType.VARIANT, key, menu, sets);
     }
@@ -570,5 +563,24 @@ public class YamlParsingUtils {
             }
             Instance().getWorkstationTypes().put(key, workstation);
         }
+        checkVariantSets();
+    }
+
+    /** Warns about variant sets that no station shows, so a forgotten or mistyped table_type is noticed. */
+    private static void checkVariantSets(){
+        List<String> variantStations = new ArrayList<>();
+        List<String> otherStations = new ArrayList<>();
+        Set<String> offered = new java.util.HashSet<>();
+        for(Map.Entry<String, Workstation> entry : Instance().getWorkstationTypes().entrySet()){
+            Workstation station = entry.getValue();
+            if(station.getGui() != null && station.getGui().getGuiType() == WorkbenchGUIType.VARIANT){
+                variantStations.add(entry.getKey());
+                for(VariantSet set : station.getVariantSets()) offered.add(set.id());
+            } else {
+                otherStations.add(entry.getKey());
+            }
+        }
+        VariantStations.checkSets(Instance().getVariantSets().values(), variantStations, otherStations, offered,
+                SkysongCrafting.Instance().getLogger()::warning);
     }
 }

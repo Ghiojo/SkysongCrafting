@@ -108,12 +108,13 @@ finishing_bench:
   icon: "SMITHING_TABLE"
   gui_layout: "VARIANT"
   menu: variant_default
-  variant_sets: [sword_parts]
 ```
 
-**The looks** (`variants/sword_parts.yml`): two categories, so the bench opens on a category page.
+**The looks** (`variants/sword_parts.yml`): its `table_type` puts it on the bench, and two categories make the
+bench open on a category page.
 
 ```yaml
+table_type: finishing_bench
 accepts: ["#swords"]
 categories:
   blade:

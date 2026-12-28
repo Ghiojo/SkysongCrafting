@@ -13,11 +13,17 @@ finishing_bench:
   icon: "SMITHING_TABLE"
   gui_layout: "VARIANT"
   menu: variant_default                 # a file in menus/ (default variant_default)
-  variant_sets: [shield_woods, sword_parts]   # files in variants/
+  # variant_sets: [old_set]             # optional: adds sets that don't name this station in their table_type
 ```
 
-A station whose menu didn't load is not loaded. A set that didn't load is logged and left out; the station
-offers the others. Like the workbenches, a placed station's menu is shared by everyone looking at it.
+Each variant set picks the stations that offer it with its own `table_type`, the same way a recipe does (see
+below), so a new set needs no edit here. `variant_sets` is optional and can only add sets: it never removes a
+set that chose the station, and never changes the order sets give themselves. Stations written before
+`table_type` existed keep working unchanged.
+
+A station whose menu didn't load is not loaded. A set listed in `variant_sets` that didn't load is logged and
+left out; the station offers the others. A station that no set offers is loaded, with a warning, and shows
+the `nothing` button. Like the workbenches, a placed station's menu is shared by everyone looking at it.
 
 ## Variant sets (`variants/`)
 
@@ -26,13 +32,19 @@ A file in `variants/`, named by its file name, says which items it applies to an
 | Key | Values |
 |---|---|
 | `accepts` | crafting ids or `#ingredient_tags` the set applies to (required) |
+| `table_type` | the VARIANT stations that offer it, as in recipes: one workstations.yml key, a list (`[finishing_bench, shieldsmith]`), or `ANY` for every VARIANT station. Keys ignore case. Left out, only stations listing the set in `variant_sets` offer it |
+| `order` | optional whole number, default `0`: when several sets apply to an item, lower comes first |
 | `where` | optional checks the item must pass, written like recipe `conditions` without `item` |
 | `skill_requirements` | optional, added to every option's own (`skill:level`, as in recipes) |
 | `show_locked` | default `true`: options a player can't use are listed with the reason; `false` hides them. A category can set its own |
 | `categories` | id to `name`, `icon` (a material), optional `show_locked`, and `options` |
 
-Categories of the station's sets that apply to the item are merged by id, in the order the station lists
-its sets. One category opens its options straight away (no back button); several show the category page
+Categories of the station's sets that apply to the item are merged by id, in set order: by `order`, lowest
+first. Sets with the same `order` go in file-name order for those that chose the station by `table_type`,
+then in `variant_sets` order for those the station only adds.
+
+When loading, a set is logged if no VARIANT station offers it, and so is a `table_type` entry that isn't a
+loaded workstation or names a station of another layout. One category opens its options straight away (no back button); several show the category page
 first; none shows the `nothing` button.
 
 ### Options
