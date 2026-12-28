@@ -13,7 +13,8 @@ output: "composite:composite_output"
 
 skill_requirements: []
 
-# 5x5 grid of material_id values ("" = empty). Here: a shield in the centre, a dye below it.
+# 5x5 grid of material_id values ("" = empty), so it only matches here: a shield in the centre, a dye below it.
+# Written as just [ "pavise_shield" ] over [ "dye" ], it would match anywhere in the grid.
 pattern:
   - [ "","","","","" ]
   - [ "","","","","" ]
@@ -21,7 +22,7 @@ pattern:
   - [ "","","dye","","" ]
   - [ "","","","","" ]
 
-# Same 5x5 grid: true marks the slot (a flat list of 25 values also works). The shield becomes marked:0, the dye marked:1.
+# Same rows and cells as pattern: true marks the slot (one flat list also works). The shield becomes marked:0, the dye marked:1.
 marking_pattern:
   - [ false,false,false,false,false ]
   - [ false,false,false,false,false ]

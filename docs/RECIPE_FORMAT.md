@@ -13,7 +13,7 @@ decides how the file is read.
 | `icon` | Item shown on the craft button: a material (`BOWL`), or a map with `material` and optionally `item_model` and `custom_model_data`, as menu buttons take. See [Icons](#icons) |
 | `name` | Recipe name on the craft button (MiniMessage) |
 | `table_type` | Key of the workstation (from `workstations.yml`) this recipe can be crafted on, a list of keys, or `ANY`. See [Workstations](#workstations) |
-| `sound` | Sound key played on craft, e.g. `entity.villager.work_toolsmith` |
+| `sound` | Optional Minecraft sound key played on craft, with dots, e.g. `block.anvil.use`. Left out: `entity.villager.work_toolsmith`. `none` or `""`: silent. A key that isn't a sound is warned about once while loading and the recipe crafts silently |
 | `output` | `type:file`, e.g. `basic:iron_ingot` or `composite:add_layer` |
 | `skill_requirements` | List of `skill:level`, e.g. `["metalworking:novice"]`; may be empty. See [Skill requirements](#skill-requirements) |
 | `recipe_tags` | Optional list of recipe tags, e.g. `[bulk_goods, nails]`. See [Recipe tags](#recipe-tags) |
@@ -89,9 +89,19 @@ Ingredients are written as the **crafting id** of the item: the value of its Sky
 named by `crafting_key` in `config.yml` (default `material_id`). A different `crafting_key` is
 registered with SkysongItems by SkysongCrafting.
 
-- `SHAPED`: `pattern` is a 5×5 grid of ids, `""` for an empty slot.
+- `SHAPED`: `pattern` is a rectangle of ids, `""` for an empty slot: every row has the same number of cells,
+  at most 5 rows of 5. A full 5×5 pattern matches only where it is written. A smaller one matches
+  anywhere it fits in the 5×5 grid: its size is exactly the rows and cells written (blank cells included),
+  its blank cells must stay empty, and so must every slot around it. A nail, 2 wide and 3 tall:
+  ```yaml
+  pattern:
+    - [ "copper_nugget", "copper_nugget" ]
+    - [ "",              "copper_nugget" ]
+    - [ "",              "copper_nugget" ]
+  ```
+  Uneven rows, more than 5 rows or cells, or no ingredient at all: warned about and not loaded.
 - `SHAPELESS`: `inputs` is a list of ids in any order; `dye*2` means two slots holding dye.
-- `#tag_id` in either accepts any item listed in `tags/<file>.yaml`.
+- `#tag_id` in either accepts any item listed in `tags/<file>.yml` (or `.yaml`).
   A tag file may list other tags as `#other_tag`: it then holds every item of that tag too, followed through
   tags of tags, so `cooking_ingredients` can be `["#unskilled_ingredients", "#novice_ingredients", "salt"]`.
   A loop (a tag that ends up inside itself) is logged, naming the loop, and cut; a `#tag` that doesn't exist is
@@ -116,7 +126,7 @@ consumed the same way. Listing the same id twice with different suffixes refuses
 `SHAPED_MARKING` and `SHAPELESS_MARKING` additionally say which ingredients the output may read:
 
 ```yaml
-marking_pattern:            # shaped: same 5x5 layout as pattern (a flat list of 25 also works)
+marking_pattern:            # shaped: same rows and cells as pattern (or one flat list); moves with it
   - [ false,false,false,false,false ]
   - [ false,false,true, false,false ]
   ...
