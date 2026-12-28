@@ -1,5 +1,11 @@
 # A variant set: the looks a variant station offers for some items (see docs/VARIANT_FORMAT.md).
-# The file name (without .yml) is its id, listed in a VARIANT station's variant_sets.
+# The file name (without .yml) is its id.
+
+# Which VARIANT stations offer it, like a recipe's table_type: one workstations.yml key, a list, or ANY.
+# Left out, only stations that list this file in their variant_sets offer it.
+table_type: test_finishing_bench
+# Optional, default 0: when several sets apply to one item, lower order lists its categories first.
+# order: 0
 
 # Which items it applies to: crafting ids or #ingredient_tags.
 accepts: ["#example_tag"]

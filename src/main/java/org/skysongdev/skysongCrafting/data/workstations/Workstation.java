@@ -54,6 +54,11 @@ public class Workstation {
     }
 
 
+    /** For VARIANT stations: the sets offered, in the order their categories are listed; otherwise empty. */
+    public List<VariantSet> getVariantSets() {
+        return variantSets;
+    }
+
     public String getId() {
         return id;
     }

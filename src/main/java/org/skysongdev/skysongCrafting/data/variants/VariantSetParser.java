@@ -9,6 +9,7 @@ import org.skysongdev.skysongCrafting.data.output.steps.TagStep;
 import org.skysongdev.skysongCrafting.data.recipe.ConsumptionRule;
 import org.skysongdev.skysongCrafting.data.recipe.RecipeCondition;
 import org.skysongdev.skysongCrafting.data.recipe.SkillRequirement;
+import org.skysongdev.skysongCrafting.data.recipe.TableTypes;
 import org.skysongdev.skysongCrafting.utils.CompositeOutputParser;
 import org.skysongdev.skysongCrafting.utils.RecipeConditionParser;
 
@@ -48,6 +49,13 @@ public final class VariantSetParser {
             List<SkillRequirement> setSkills = new ArrayList<>();
             for (String entry : yaml.getStringList("skill_requirements")) setSkills.add(skills.apply(entry));
             boolean showLocked = yaml.getBoolean("show_locked", true);
+            List<String> tableTypes = readTableTypes(yaml, prefix, warnings);
+            Object rawOrder = yaml.get("order");
+            int order = 0;
+            if (rawOrder != null) {
+                if (!(rawOrder instanceof Integer number)) throw new IllegalArgumentException("'order' must be a whole number, got '" + rawOrder + "'");
+                order = number;
+            }
 
             ConfigurationSection categories = yaml.getConfigurationSection("categories");
             if (categories == null || categories.getKeys(false).isEmpty()) throw new IllegalArgumentException("needs 'categories'");
@@ -88,11 +96,23 @@ public final class VariantSetParser {
                         category.getBoolean("show_locked", showLocked), parsedOptions));
             }
             if (parsed.isEmpty()) throw new IllegalArgumentException("has no usable categories");
-            return new VariantSet(id, ids, where, parsed);
+            return new VariantSet(id, ids, where, parsed, tableTypes, order);
         } catch (IllegalArgumentException e) {
             warnings.accept(prefix + ": " + e.getMessage() + ". Set not loaded.");
             return null;
         }
+    }
+
+    /**
+     * The set's {@code table_type}, read as recipes read theirs (one station, a list, or {@code ANY}); empty when the
+     * file has none, so only stations listing it in {@code variant_sets} offer it.
+     */
+    static List<String> readTableTypes(ConfigurationSection yaml, String prefix, Consumer<String> warnings) {
+        if (!yaml.contains("table_type")) return List.of();
+        Object value = yaml.get("table_type");
+        if (value instanceof ConfigurationSection) throw new IllegalArgumentException("'table_type' must be a workstation key, a list of keys, or ANY");
+        List<String> types = TableTypes.parse(value, prefix, warnings);
+        return types.equals(List.of(TableTypes.NONE)) ? List.of() : types;
     }
 
     private static VariantOption parseOption(String id, ConfigurationSection option, List<SkillRequirement> setSkills,

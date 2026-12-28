@@ -8,4 +8,5 @@ test_station:
 #   icon: "SMITHING_TABLE"
 #   gui_layout: "VARIANT"
 #   menu: variant_default          # a file in menus/
-#   variant_sets: [example_variants]   # files in variants/, in the order their categories are listed
+#   # Sets choose their stations with their own table_type. Optional: variant_sets adds more sets.
+#   # variant_sets: [example_variants]
