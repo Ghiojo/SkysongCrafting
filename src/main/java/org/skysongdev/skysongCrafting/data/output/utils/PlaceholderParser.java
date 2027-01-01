@@ -13,6 +13,7 @@ import org.skysongdev.skysongCrafting.data.output.data.StepData;
 import org.skysongdev.skysongCrafting.data.output.steps.CMDStep;
 import org.skysongdev.skysongCrafting.utils.SkysongApis;
 import org.skysongdev.skysongitems.api.ItemTags;
+import org.skysongdev.skysongitems.api.LoreSection;
 import org.skysongdev.skysongitems.api.TagType;
 
 import java.util.ArrayList;
@@ -43,6 +44,8 @@ import java.util.UUID;
  *               cmd:color:I            I-th colour, as an RGB integer
  *                                      (a missing entry reads as 0, "", false or black)
  *               cmd:floats | cmd:strings | cmd:booleans | cmd:colors   number of entries
+ *               description:SECTION    one section of the item's SkysongItems description:
+ *                                      physical, functional or skill ("" when it has none)
  *               material               the item's Material name (e.g. SHIELD)
  *               amount                 the stack size
  *               uuid                   a fresh random UUID (reference is ignored)
@@ -134,6 +137,17 @@ public final class PlaceholderParser {
                 }
                 return single(String.valueOf(tagValue.get()));
             }
+            case "description": {
+                if (dataParts.length != 2) throw new OutputException("placeholder '" + value + "' needs a section (description:physical, description:functional or description:skill)");
+                String name = dataParts[1].trim();
+                Optional<LoreSection> section = DescriptionSections.parse(name);
+                if (section.isEmpty()) {
+                    throw new OutputException("unknown description section '" + name + "' in placeholder '" + value
+                            + "' (expected " + DescriptionSections.names() + ")");
+                }
+                String stored = SkysongApis.items().tags().getString(item, DescriptionSections.LORE_TAG).orElse(null);
+                return single(DescriptionSections.read(stored, section.get()));
+            }
             case "cmd": {
                 if (dataParts.length < 2) throw new OutputException("placeholder '" + value + "' needs a custom model data kind (cmd:float:I, cmd:color:I, ...)");
                 CustomModelDataComponent cmd = meta.getCustomModelDataComponent();
@@ -155,7 +169,7 @@ public final class PlaceholderParser {
                 }
             }
             default:
-                throw new OutputException("unknown data type '" + dataType + "' in placeholder '" + value + "' (expected tag, cmd, material, amount or uuid)");
+                throw new OutputException("unknown data type '" + dataType + "' in placeholder '" + value + "' (expected tag, cmd, description, material, amount or uuid)");
         }
     }
 

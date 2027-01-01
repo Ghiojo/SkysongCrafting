@@ -5,6 +5,7 @@ import org.skysongdev.skysongCrafting.SkysongCrafting;
 import org.skysongdev.skysongCrafting.data.item.TemplateItem;
 import org.skysongdev.skysongCrafting.data.output.CompositeOutput;
 import org.skysongdev.skysongCrafting.data.output.steps.*;
+import org.skysongdev.skysongCrafting.data.output.utils.DescriptionSections;
 
 import java.io.File;
 import java.util.ArrayList;
@@ -146,6 +147,14 @@ public final class CompositeOutputParser {
                 }
                 return new TraitStep(op, traitId, timing, valueTags);
             }
+            case "description": {
+                String name = requireString(raw, "section");
+                org.skysongdev.skysongitems.api.LoreSection section = DescriptionSections.parse(name)
+                        .orElseThrow(() -> new ParseException("'section' must be " + DescriptionSections.names() + ", got '" + name + "'"));
+                List<String> values = stringList(raw, "values");
+                if (values.isEmpty()) throw new ParseException("'description' needs a 'values' list with the new text");
+                return new DescriptionStep(section, values);
+            }
             case "lore": {
                 LoreStep.Operation op = requireEnum(raw, "operation", LoreStep.Operation.class);
                 List<String> lines = stringList(raw, "lines");
@@ -219,7 +228,7 @@ public final class CompositeOutputParser {
                 return new SaveStep(amount);
             }
             default:
-                throw new ParseException("unknown step type '" + type + "' (expected fetch, tag, constituents, model, trait, lore, charges, hp, transform, timers, cmd, blend or save)");
+                throw new ParseException("unknown step type '" + type + "' (expected fetch, tag, constituents, model, trait, lore, description, charges, hp, transform, timers, cmd, blend or save)");
         }
     }
 
