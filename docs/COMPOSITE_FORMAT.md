@@ -152,6 +152,25 @@ SkysongItems rules: an item holds **one** set of lines per plugin, so a later cr
 replaces the earlier lines (repeat them if they should stay); the lines are lost when the item
 transforms; `/si saveitem` doesn't save them. Staff can see and clear them with `/si extralore`.
 
+### `description` — replace one section of the item's description
+| Key | Values |
+|---|---|
+| `section` | `physical`, `functional` or `skill`: the sections staff edit with `/si physdesc`, `/si funcdesc` and `/si skilldesc` |
+| `values` | the new text (the first value is used); may be a placeholder |
+
+The other two sections stay as they were. Unlike `lore` lines, the text becomes the item's own
+description: it survives redraws and transforms that keep the description, and `/si saveitem` saves
+it. Pair it with the `description:SECTION` placeholder to carry a section over from an input, such as
+a pavise's physical description onto the primed pavise made from it:
+
+```yaml
+  - { type: fetch, fetch_type: generated, fetch_id: shields/primed_pavise }
+  - { type: description, section: physical, values: ["marked:0;description:physical"] }
+  - { type: save }
+```
+
+The text can't contain `§`, which SkysongItems uses to separate the sections.
+
 ### `charges` / `hp` — edit the pivot's charges or HP
 | Key | Values |
 |---|---|
@@ -325,7 +344,7 @@ Any `values` entry or `index` may be a placeholder. A placeholder contains a `;`
 | Part | Options |
 |---|---|
 | reference | `marked:N` — the N-th marked item · `pivot` — the item being edited · `role:NAME:N` — the N-th item an assembly input role took · `marked:*` / `role:NAME:*` — every such item, gathered (below) · `budget:ID` — an assembly budget (below) |
-| data | `tag:TAG_ID` · `tag:TAG_ID:I` (I-th value of an array tag) · `tag:TAG_ID:size` (number of values in an array tag) · `material` (e.g. SHIELD) · `amount` (stack size) · `cmd:float:I` · `cmd:string:I` · `cmd:boolean:I` · `cmd:color:I` (RGB integer) · `cmd:floats` / `cmd:strings` / `cmd:booleans` / `cmd:colors` (count) · `uuid` (random id) |
+| data | `tag:TAG_ID` · `tag:TAG_ID:I` (I-th value of an array tag) · `tag:TAG_ID:size` (number of values in an array tag) · `description:SECTION` (`physical`, `functional` or `skill`: that section of the item's description, empty if it has none) · `material` (e.g. SHIELD) · `amount` (stack size) · `cmd:float:I` · `cmd:string:I` · `cmd:boolean:I` · `cmd:color:I` (RGB integer) · `cmd:floats` / `cmd:strings` / `cmd:booleans` / `cmd:colors` (count) · `uuid` (random id) |
 
 Examples: `marked:1;tag:dye_color`, `pivot;cmd:colors` (the next free colour slot), `pivot;uuid`.
 
